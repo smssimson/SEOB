@@ -145,13 +145,16 @@ async function check(mod,width,height){
       await page.mouse.down();await page.mouse.move(b.x+b.width*.65,b.y+b.height*.65,{steps:12});await page.mouse.up();
       const result=await page.evaluate(()=>{const p=paths.at(-1);return {kind:p?.kind,closed:p?.closed,loops:p?wallLoops(p):[],thickness:p?.thickness,count:paths.length,outline:document.querySelectorAll("[data-wall-outline]").length,preview:document.querySelectorAll("[data-wall-preview]").length}});
       report(id,"rectangle creates two wall contours",result.count===countBefore+1&&result.outline===1&&result.preview===0&&result.kind==="wall"&&result.closed&&result.thickness===200&&result.loops.length===2&&JSON.stringify(result.loops[0])!==JSON.stringify(result.loops[1]),JSON.stringify(result));
+      const dims=await page.evaluate(()=>{const pi=paths.length-1;const p=paths[pi];for(const [i,n] of [[0,10000],[1,5000],[2,10000],[3,5000]]){selected={type:'edge',pi,i};document.getElementById('edgeLength').value=n;applyEdge()}return {lengths:p.pts.map((_,i)=>Math.round(segLen(p,i))),rectangle:axisRectangle(p),snap:snapInterior({x:99,y:22},{x:0,y:20},10,[[{x:100,y:0},{x:100,y:60}]])}});
+      report(id,"rectangle measured opposite sides and 90-degree wall snap",dims.rectangle&&dims.lengths.join()==="10000,5000,10000,5000"&&dims.snap.x===100&&dims.snap.y===20,JSON.stringify(dims));
       await page.locator("#modeRect").click();
       await page.mouse.click(b.x+b.width*.4,b.y+b.height*.4);
       report(id,"rectangle tap does not create phantom box",await page.evaluate(()=>paths.length)===countBefore+1);
+      await page.locator("#sarchDrawTab144-edit").click();
       await page.locator("#modeSelect").click();
     }
     report(id,"drawing concise edit and right-side output",
-      initCount===6&&labels.join("").includes("편집")&&structural&&eraser&&initialHidden&&
+      initCount===5&&!(await page.locator('#sarchDrawTab144-export').count())&&!(await page.locator('.sarch-plan-quick').count())&&labels.join("").includes("편집")&&structural&&eraser&&initialHidden&&
       eraserOptionsVisible&&buttonGrouped&&hiddenAfter&&output&&compact&&cameraDocked&&
       helpCollapsed&&noExtras&&noLegacy&&drawing&&Object.values(counts).every(n=>n===1),
       JSON.stringify({labels,counts,structural,eraser,initialHidden,eraserOptionsVisible,buttonGrouped,
