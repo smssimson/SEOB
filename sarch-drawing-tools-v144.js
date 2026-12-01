@@ -42,8 +42,7 @@ function init(){
   {key:"wall",label:"내부 벽체",symbol:"②"},
   {key:"member",label:"기둥·보",symbol:"③"},
   {key:"door",label:"문",symbol:"④"},
-  {key:"edit",label:"편집",symbol:"⑤"},
-  {key:"export",label:"저장·출력",symbol:"⑥"}
+  {key:"edit",label:"편집",symbol:"⑤"}
  ];
  const panes={};const tabs={};
  for(const {key,label,symbol} of kinds){
@@ -91,16 +90,16 @@ function init(){
  const select=(id,choices)=>{const e=make("select",{id});for(const [v,t] of choices)e.add(new Option(t,v));return e};
  const note=(dest,t)=>dest.append(make("div",{class:"sarch-plan-hint"},t));
  const command=(dest,id,name,fn)=>{const b=make("button",{id,type:"button"},name);b.onclick=fn;dest.append(b);return b};
- const outer=panes.outer,wall=panes.wall,member=panes.member,door=panes.door,edit=panes.edit,exp=panes.export;
+ const outer=panes.outer,wall=panes.wall,member=panes.member,door=panes.door,edit=panes.edit;
  label("외벽 두께 (mm)",number("sarchOuterThickness",200),outer);
  label("기준",select("sarchOuterAlign",[["inside","외곽선 → 안쪽"],["center","중심선"],["outside","내곽선 → 바깥쪽"]]),outer);
  for(const id of ["modeRect","modeLshape","modeUshape","modePoints"])move(id,outer);
  const close=outer.querySelector('button[onclick*="closeShape"]');if(close){close.textContent="외벽 완성";outer.append(close)}
- note(outer,"형상 드래그 또는 모서리를 차례로 찍어 외벽을 완성하세요. 첫 실측 치수로 축척을 보정하세요.");
+ note(outer,"사각형 외벽의 한 변을 선택해 실측 치수를 입력하면 반대편도 함께 보정됩니다.");
  const thickness=get("defaultThickness");if(thickness){thickness.value=150;const wrap=thickness.closest("label");if(wrap)wrap.remove();label("내벽 두께 (mm)",thickness,wall)}
  label("선 기준",select("sarchInnerAlign",[["center","벽 중심선"],["left","진행 방향 왼쪽"],["right","진행 방향 오른쪽"]]),wall);
  move("modeWall",wall);command(wall,"sarchConvertWall","선 → 벽체",()=>convertSelectedWall());
- note(wall,"두 끝점을 펜으로 드래그하거나 선택·이동에서 기존 선을 선택한 뒤 벽체로 변환하세요.");
+ note(wall,"기존 벽체 근처에서 자동 접합되며, 수평·수직 방향으로 자동 스냅됩니다.");
  for(const id of ["modeColumn","modeSteel","modeBeam","modeSmallbeam","modeSteelbeam"])move(id,member);
  note(member,"기둥은 위치를 찍고, 큰보는 두 기둥을 선택하세요. 상세 치수는 선택 항목에서 변경합니다.");
  label("문 폭 (mm)",number("sarchQuickDoorWidth",900),door);
@@ -109,14 +108,10 @@ function init(){
  command(door,"modeDoor","문 위치 찍기",()=>mode("door"));
  note(door,"벽 위를 찍으면 해당 위치에 문 개구부와 열림 기호를 만듭니다. 정확한 거리 입력은 선택 항목에서 가능합니다.");
  move("modeFree",edit);for(const id of ["penColor","penOnly"]){const el=get(id);if(el?.closest("label"))edit.append(el.closest("label"))}
- const quick=make("div",{class:"sarch-plan-quick"});
- move("modeSelect",quick);
+ move("modeSelect",edit);
+ get("modeSelect").textContent="선택 / 이동";
  const undo=[...edit.querySelectorAll("button")].find(b=>b.id==="sm57UndoField"||/undo\(\)/.test(b.getAttribute("onclick")||""));
- if(undo)quick.append(undo);else command(quick,"sarchQuickUndo","↶ 실행 취소",()=>window.undo());
- command(quick,"sarchQuickDXF","CAD (DXF)",()=>exportDXF());
- label("축척 mm/단위",number("sarchPlanScale",20,.01),exp);get("sarchPlanScale").step="any";
- command(exp,"sarchSetScale","축척 적용",()=>setPlanScale());
- note(exp,"실측 치수로 축척을 맞춘 뒤 CAD(DXF) 또는 이미지/PDF로 출력하세요.");
+ if(undo)edit.append(undo);else command(edit,"sarchQuickUndo","↶ 실행 취소",()=>window.undo());
  // Empty original tool containers must not consume space.
  for(const e of member.querySelectorAll(".toolbar"))if(!e.querySelector("button,input,select"))e.hidden=true;
  const eraser=get("modeErase");
@@ -168,7 +163,7 @@ function init(){
   if(!row.children.length)row.remove();
  }
  output.insertBefore(actionGrid,output.firstChild);
- for(const original of actionGrid.querySelectorAll('button'))command(exp,'',original.textContent,()=>original.click());
+ const scaleBox=make("details",{class:"sarch-draw-output-help-v144"});scaleBox.append(make("summary",{},"도면 축척 설정"));label("현재 축척 (mm/도면 단위)",number("sarchPlanScale",20,.01),scaleBox);get("sarchPlanScale").step="any";command(scaleBox,"sarchSetScale","축척 적용",()=>setPlanScale());scaleBox.addEventListener("toggle",()=>{if(scaleBox.open)get("sarchPlanScale").value=unitScale});note(scaleBox,"CAD는 입력 치수 기준 mm 단위로 출력합니다.");output.append(scaleBox);
  const help=document.createElement("details");help.className="sarch-draw-output-help-v144";
  const helpTitle=document.createElement("summary");helpTitle.textContent="저장·백업 안내";
  help.appendChild(helpTitle);
@@ -180,8 +175,7 @@ function init(){
  parked.append(oldTabs,oldDeck);
  root.appendChild(parked);
  root.insertBefore(nav,root.firstChild);
- root.insertBefore(quick,nav.nextSibling);
- root.insertBefore(surface,quick.nextSibling);
+ root.insertBefore(surface,nav.nextSibling);
 
  function activate(key,focus=false){
   for(const type of kinds){
