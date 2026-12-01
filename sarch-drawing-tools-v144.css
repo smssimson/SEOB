@@ -202,7 +202,7 @@ body.sarch-drawing-v148.sarch-light-142 #sarchEraseOptions148>label.eraserSize{c
 }
 
 /* v238: site-survey plan workflow, large labelled tabs and contextual controls. */
-body.sarch-drawing-v144 #sarchDrawTabs144{grid-template-columns:repeat(6,minmax(0,1fr)) 70px!important}
+body.sarch-drawing-v144 #sarchDrawTabs144{grid-template-columns:repeat(5,minmax(0,1fr)) 70px!important}
 body.sarch-drawing-v144 #sarchDrawTabs144 .sarch-draw-tab-v144{background:var(--sa-panel,#203349)!important;color:var(--sa-text,#fff)!important;border-color:var(--sa-line,#42617e)!important;min-height:44px!important;font-size:13px!important}
 body.sarch-drawing-v144 #sarchDrawTabs144 .sarch-draw-tab-v144[aria-selected=true]{background:var(--sa-soft,#287fbe)!important;border:2px solid var(--sa-accent,#79c2e9)!important;color:var(--sa-text,#fff)!important}
 body.sarch-drawing-v144 #sarchDrawSurface144{background:var(--sa-panel,#1d344d)!important;border-color:var(--sa-line,#35536f)!important}
