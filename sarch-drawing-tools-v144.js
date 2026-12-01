@@ -163,7 +163,7 @@ function init(){
   if(!row.children.length)row.remove();
  }
  output.insertBefore(actionGrid,output.firstChild);
- const scaleBox=make("details",{class:"sarch-draw-output-help-v144"});scaleBox.append(make("summary",{},"도면 축척 설정"));label("현재 축척 (mm/도면 단위)",number("sarchPlanScale",20,.01),scaleBox);get("sarchPlanScale").step="any";command(scaleBox,"sarchSetScale","축척 적용",()=>setPlanScale());scaleBox.addEventListener("toggle",()=>{if(scaleBox.open)get("sarchPlanScale").value=unitScale});note(scaleBox,"CAD는 입력 치수 기준 mm 단위로 출력합니다.");output.append(scaleBox);
+ const scaleBox=make("details",{class:"sarch-draw-output-help-v144"});scaleBox.append(make("summary",{},"도면 축척 설정"));const scaleInput=number("sarchPlanScale",20,.01);scaleInput.step="any";label("현재 축척 (mm/도면 단위)",scaleInput,scaleBox);command(scaleBox,"sarchSetScale","축척 적용",()=>setPlanScale());scaleBox.addEventListener("toggle",()=>{if(scaleBox.open)scaleInput.value=unitScale});note(scaleBox,"CAD는 입력 치수 기준 mm 단위로 출력합니다.");output.append(scaleBox);
  const help=document.createElement("details");help.className="sarch-draw-output-help-v144";
  const helpTitle=document.createElement("summary");helpTitle.textContent="저장·백업 안내";
  help.appendChild(helpTitle);

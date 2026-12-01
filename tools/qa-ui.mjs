@@ -92,6 +92,8 @@ async function check(mod,width,height){
 
   if(mod==="drawing"){
     await page.waitForSelector("body.sarch-drawing-v148",{timeout:10000});
+    const scaleReady=await page.evaluate(()=>{const el=document.getElementById("sarchPlanScale");return !!el&&el.step==="any"&&!!el.closest("#side .sm-drawing-output")&&document.querySelectorAll("#sarchPlanScale").length===1&&!!document.querySelector("#sarchDrawPanel144-outer:not([hidden])")});
+    report(id,"drawing scale input mounted and toolbar initialized",scaleReady&&errors.length===0,JSON.stringify(errors));
     const nav=page.locator("#sarchDrawTabs144 [role=tab]");
     const labels=await nav.allTextContents();
     const initCount=await nav.count();
@@ -129,7 +131,7 @@ async function check(mod,width,height){
     const output=await page.locator("#side > .sm-drawing-output").isVisible()&&await page.locator("#sarchShare142").isVisible();
     const compact=await page.locator("#side .sarch-draw-export-grid-v144>button").count()===7;
     const cameraDocked=await page.locator("#sarchDrawTabs144 #sm52FixedCamera").count()===1;
-    const helpCollapsed=await page.locator(".sarch-draw-output-help-v144").evaluate(el=>el.open===false);
+    const helpCollapsed=await page.locator(".sarch-draw-output-help-v144").evaluateAll(els=>els.length===2&&els.every(el=>!el.open));
     const noExtras=await page.locator("#sarchFloor135 .sarch-floor-more-v135").count()===0;
     const noLegacy=await page.locator("#sarchDrawSurface144 .sarch-draw-legacy-v144,#sarchDrawSurface144 .sarch-draw-more-v144").count()===0;
     await page.locator("#sarchDrawTab144-edit").click();
