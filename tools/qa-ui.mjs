@@ -139,11 +139,15 @@ async function check(mod,width,height){
     if(width===1280){
       await page.locator("#sarchOuterThickness").fill("200");
       await page.locator("#modeRect").click();
+      const countBefore=await page.evaluate(()=>paths.length);
       const canvas=page.locator("#drawing"),b=await canvas.boundingBox();
       await page.mouse.move(b.x+b.width*.25,b.y+b.height*.25);
       await page.mouse.down();await page.mouse.move(b.x+b.width*.65,b.y+b.height*.65,{steps:12});await page.mouse.up();
-      const result=await page.evaluate(()=>{const p=paths.at(-1);return {kind:p?.kind,closed:p?.closed,loops:p?wallLoops(p):[],thickness:p?.thickness}});
-      report(id,"rectangle creates two wall contours",result.kind==="wall"&&result.closed&&result.thickness===200&&result.loops.length===2&&JSON.stringify(result.loops[0])!==JSON.stringify(result.loops[1]),JSON.stringify(result));
+      const result=await page.evaluate(()=>{const p=paths.at(-1);return {kind:p?.kind,closed:p?.closed,loops:p?wallLoops(p):[],thickness:p?.thickness,count:paths.length,outline:document.querySelectorAll("[data-wall-outline]").length,preview:document.querySelectorAll("[data-wall-preview]").length}});
+      report(id,"rectangle creates two wall contours",result.count===countBefore+1&&result.outline===1&&result.preview===0&&result.kind==="wall"&&result.closed&&result.thickness===200&&result.loops.length===2&&JSON.stringify(result.loops[0])!==JSON.stringify(result.loops[1]),JSON.stringify(result));
+      await page.locator("#modeRect").click();
+      await page.mouse.click(b.x+b.width*.4,b.y+b.height*.4);
+      report(id,"rectangle tap does not create phantom box",await page.evaluate(()=>paths.length)===countBefore+1);
       await page.locator("#modeSelect").click();
     }
     report(id,"drawing concise edit and right-side output",
