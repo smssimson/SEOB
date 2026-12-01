@@ -257,6 +257,62 @@ function wallLoops(p){
  const [l,r]=wallOffsets(p),left=offset(l),right=offset(r);
  return closed?[left,right]:[left.concat(right.reverse())];
 }
+function rectResize(pts,i,target,scale){
+ const a=pts[i],b=pts[(i+1)%4],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+ if(!Number.isFinite(target)||!(target>0)||!(scale>0)||len<1e-8)return null;
+ const horizontal=Math.abs(dx)>=Math.abs(dy),axis=horizontal?'x':'y',other=horizontal?'y':'x';
+ const x=a[axis],y=b[axis],newEnd=x+(y>=x?1:-1)*target/scale;
+ const out=pts.map(p=>({...p}));out[(i+1)%4][axis]=newEnd;out[(i+2)%4][axis]=newEnd;
+ out[(i+3)%4][axis]=x;out[(i+1)%4][other]=a[other];out[(i+2)%4][other]=out[(i+3)%4][other];
+ return out;
+}
+function axisRectangle(p){if(!p?.closed||p.wallRole!=='exterior'||p.pts.length!==4)return false;return p.presetKind==='rect'||p.pts.every((a,i)=>{const b=p.pts[(i+1)%4];return (Math.abs(a.x-b.x)<1e-5)!==(Math.abs(a.y-b.y)<1e-5)})&&Math.abs(p.pts[0].x-p.pts[2].x)>1e-5&&Math.abs(p.pts[0].y-p.pts[2].y)>1e-5}
+function snapInterior(p,origin,tol,segments){
+ let q={...p},axis=null;
+ if(origin){const dx=p.x-origin.x,dy=p.y-origin.y;
+  if(Math.abs(dy)<=Math.abs(dx)*.22){q.y=origin.y;axis='y'}else if(Math.abs(dx)<=Math.abs(dy)*.22){q.x=origin.x;axis='x'}
+ }
+ let best=null;
+ for(const [a,b] of segments){const dx=b.x-a.x,dy=b.y-a.y,ll=dx*dx+dy*dy;if(ll<1e-10)continue;
+  let t=((q.x-a.x)*dx+(q.y-a.y)*dy)/ll;
+  if(axis){const d=b[axis]-a[axis];if(Math.abs(d)>1e-8)t=(origin[axis]-a[axis])/d;else if(Math.abs(a[axis]-origin[axis])>1e-6)continue;}
+  if(t<-.00001||t>1.00001)continue;t=Math.max(0,Math.min(1,t));
+  const hit={x:a.x+t*dx,y:a.y+t*dy},dist=Math.hypot(hit.x-q.x,hit.y-q.y);
+  if(dist<=tol&&(!best||dist<best.dist))best={hit,dist};
+ }
+ return best?best.hit:q;
+}
+function mergedWallEdges(groups){
+ const eps=1e-7, cross=(a,b)=>a.x*b.y-a.y*b.x,sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y});
+ const insideLoop=(p,poly)=>{let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)hit=!hit}return hit};
+ const contains=p=>groups.some(g=>g.loops.reduce((v,loop)=>v!==insideLoop(p,loop),false));
+ const edges=groups.flatMap(g=>g.loops.flatMap(loop=>loop.map((a,i)=>({a,b:loop[(i+1)%loop.length],pi:g.pi})))).filter(e=>Math.hypot(e.b.x-e.a.x,e.b.y-e.a.y)>eps);
+ const result=new Map(),seen=new Set();
+ for(const e of edges){const d=sub(e.b,e.a),len=Math.hypot(d.x,d.y),len2=len*len,ts=[0,1];
+  for(const f of edges){if(f===e)continue;const v=sub(f.b,f.a),w=sub(f.a,e.a),det=cross(d,v);
+   if(Math.abs(det)>eps){const t=cross(w,v)/det,u=cross(w,d)/det;if(t>eps&&t<1-eps&&u>=-eps&&u<=1+eps)ts.push(t)}
+   else if(Math.abs(cross(w,d))<=eps*len){for(const p of [f.a,f.b]){const z=sub(p,e.a),t=(z.x*d.x+z.y*d.y)/len2;if(t>eps&&t<1-eps)ts.push(t)}}
+  }
+  ts.sort((a,b)=>a-b);
+  const at=t=>({x:e.a.x+t*d.x,y:e.a.y+t*d.y});
+  for(let i=1;i<ts.length;i++){if(ts[i]-ts[i-1]<eps)continue;const a=at(ts[i-1]),b=at(ts[i]),m=at((ts[i]+ts[i-1])/2),delta=Math.min(.001,Math.hypot(b.x-a.x,b.y-a.y)/100),nx=-d.y/len*delta,ny=d.x/len*delta;
+   if(contains({x:m.x+nx,y:m.y+ny})===contains({x:m.x-nx,y:m.y-ny}))continue;
+   const key=[a,b].map(p=>`${Math.round(p.x*1e6)},${Math.round(p.y*1e6)}`).sort().join(':');if(seen.has(key))continue;seen.add(key);if(!result.has(e.pi))result.set(e.pi,[]);result.get(e.pi).push([a,b]);
+  }
+ }
+ return result;
+}
+function snapPlanWall(p,origin){
+ const segments=[];paths.forEach(v=>{if(v.kind!=='wall'||v.wallRole==='beam')return;for(let i=0;i<(v.closed?v.pts.length:v.pts.length-1);i++){const [a,b]=seg(v,i),n=wallNormal(a,b);if(!n)continue;const [l,r]=wallOffsets(v),m=(l+r)/2;segments.push([{x:a.x+n.x*m,y:a.y+n.y*m},{x:b.x+n.x*m,y:b.y+n.y*m}]);}});
+ const vb=svg.viewBox.baseVal,tol=Math.max(3,12*vb.width/Math.max(1,svg.getBoundingClientRect().width));
+ return snapInterior(p,origin,tol,segments);
+}
+function wallBoundaryMap(){
+ const groups=[];paths.forEach((p,pi)=>{if(p.kind==='wall'&&p.wallRole!=='beam')groups.push({pi,loops:wallLoops(p)});});
+ return mergedWallEdges(groups);
+}
+function outlineSegments(p,pi,joined){return p.wallRole==='beam'?wallLoops(p).flatMap(loop=>loop.map((a,k)=>[a,loop[(k+1)%loop.length]])):(joined.get(pi)||[])}
+
 function wallOptions(exterior,pts){
  const n=Number($(exterior?'sarchOuterThickness':'defaultThickness')?.value);
  let align=$(exterior?'sarchOuterAlign':'sarchInnerAlign')?.value||'center';
@@ -286,8 +342,8 @@ function placeDoorAt(p){
  $('doorOffset').value=reverse?length-start-width:start;
  $('doorSide').value=$('sarchQuickDoorSide').value;addDoor();
 }
-function render(){updateGridBackdrop();shape.innerHTML='';doorsLayer.innerHTML='';overlays.innerHTML='';const currentSheet=sheets.find(x=>x.id===sheetId);if(currentSheet?.background){svgEl('image',{href:currentSheet.background,x:0,y:0,width:900,height:650,preserveAspectRatio:'xMidYMid meet',transform:'rotate('+((currentSheet.rotation||0)%360)+' 450 325)','pointer-events':'none'});} paths.forEach((path,pi)=>{let pts=path.pts;if(!pts.length)return;if(path.kind==='annotation'){renderSarchAnnotation(path);return}let coords=pts.map(p=>`${p.x},${p.y}`).join(' '),isPoly=path.kind==='polygon'||(path.kind==='wall'&&path.pts.length>=3);if(path.kind==='wall'){
- const loops=wallLoops(path);if(loops.length)svgEl('path',{d:loops.map(loop=>'M '+loop.map(v=>v.x+' '+v.y).join(' L ')+' Z').join(' '),fill:'none','fill-rule':'evenodd',stroke:path.color||'#2563eb','stroke-width':2,'stroke-linejoin':'miter','pointer-events':'none','data-wall-outline':pi});
+function render(){updateGridBackdrop();shape.innerHTML='';doorsLayer.innerHTML='';overlays.innerHTML='';const currentSheet=sheets.find(x=>x.id===sheetId);if(currentSheet?.background){svgEl('image',{href:currentSheet.background,x:0,y:0,width:900,height:650,preserveAspectRatio:'xMidYMid meet',transform:'rotate('+((currentSheet.rotation||0)%360)+' 450 325)','pointer-events':'none'});} const joined=wallBoundaryMap();paths.forEach((path,pi)=>{let pts=path.pts;if(!pts.length)return;if(path.kind==='annotation'){renderSarchAnnotation(path);return}let coords=pts.map(p=>`${p.x},${p.y}`).join(' '),isPoly=path.kind==='polygon'||(path.kind==='wall'&&path.pts.length>=3);if(path.kind==='wall'){
+ const edges=outlineSegments(path,pi,joined);if(edges.length)svgEl('path',{d:edges.map(([a,b])=>'M '+a.x+' '+a.y+' L '+b.x+' '+b.y).join(' '),fill:'none','fill-rule':'evenodd',stroke:path.color||'#2563eb','stroke-width':2,'stroke-linejoin':'miter','pointer-events':'none','data-wall-outline':pi});
 }else svgEl(isPoly&&path.closed?'polygon':'polyline',{points:coords,fill:'none',stroke:path.color||'#2563eb','stroke-width':path.inkWidth||3,'stroke-opacity':path.inkOpacity??1,'data-sarch-ink':path.sarchInk?'1':'0','stroke-linejoin':path.sarchInk?'round':'miter','stroke-linecap':path.sarchInk?'round':'butt','pointer-events':'none'});let n=path.closed?pts.length:pts.length-1;for(let i=0;i<n;i++){let [a,b]=seg(path,i);let mid=0;if(path.kind==='wall'){const [l,r]=wallOffsets(path);mid=(l+r)/2}const normal=wallNormal(a,b)||{x:0,y:0};svgEl('line',{x1:a.x+normal.x*mid,y1:a.y+normal.y*mid,x2:b.x+normal.x*mid,y2:b.y+normal.y*mid,stroke:'transparent','stroke-width':Math.max(16,path.kind==='wall'?(path.thickness||200)/unitScale+10:16),'data-path':pi,'data-edge':i});if(selected?.type==='edge'&&selected.pi===pi&&selected.i===i)svgEl('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,stroke:'#f59e0b','stroke-width':4,'pointer-events':'none'});if(measured&&selected?.pi===pi){let t=svgEl('text',{x:(a.x+b.x)/2,y:(a.y+b.y)/2-9,'font-size':13,'text-anchor':'middle',fill:'#334155','paint-order':'stroke',stroke:'#fff','stroke-width':4,'pointer-events':'none'});t.textContent=Math.round(segLen(path,i)).toLocaleString('ko-KR')}}if(isPoly&&(selected?.pi===pi||(tool==='points'&&pi===currentOpen())))pts.forEach((p,i)=>svgEl('circle',{cx:p.x,cy:p.y,r:6,fill:selected?.type==='vertex'&&selected.i===i?'#f59e0b':'white',stroke:'#2563eb','stroke-width':2.5,'data-path':pi,'data-vertex':i}));});renderMembers();renderDoors();if(interaction?.type==='preset'&&preview&&preview.length>1){const k=interaction.kind,ext=['rect','lshape','ushape'].includes(k),pts=ext?presetPoints(k,interaction.start,interaction.end):[interaction.start,interaction.end];const p={...(k==='smallbeam'?{kind:'wall',thickness:250,wallAlign:'center'}:wallOptions(ext,pts)),pts,closed:ext};const loops=wallLoops(p);if(loops.length)svgEl('path',{d:loops.map(loop=>'M '+loop.map(v=>v.x+' '+v.y).join(' L ')+' Z').join(' '),stroke:$('penColor').value,'stroke-width':2,'stroke-dasharray':'7 5',fill:'none','pointer-events':'none','data-wall-preview':'1'},overlays)}else if(preview&&preview.length>1)svgEl('polyline',{points:preview.map(p=>`${p.x},${p.y}`).join(' '),stroke:$('penColor').value,'stroke-width':2,'stroke-dasharray':'7 5',fill:'none','pointer-events':'none'},overlays);if(free.length>1)svgEl('polyline',{points:free.map(p=>`${p.x},${p.y}`).join(' '),stroke:$('penColor').value,'stroke-width':3,fill:'none','pointer-events':'none'},overlays);updatePanel();$('side').classList.toggle('visible',!!selected);$('status').textContent=tool==='free'?'펜을 0.65초 멈춰 직선 보정 후, 펜을 떼지 말고 움직여 각도를 조절하세요.':tool==='erase'?'회색 원이 지워지는 범위입니다.':tool==='beam'?'첫 번째 기둥과 두 번째 기둥을 차례로 터치하면 큰보가 연결됩니다.':tool==='points'?'빈 공간을 눌러 새 외곽을 그립니다. 기존 모서리는 잡고 이동할 수 있습니다. 시작점을 다시 누르면 닫힙니다.':tool==='door'?'문 폭과 열림 방향을 설정한 후 설치할 벽을 누르세요.':tool==='select'?'선이나 부재를 선택하면 오른쪽 편집창이 열립니다.':'그리기를 마치면 자동으로 선택 모드로 돌아갑니다.'}
 function renderSarchAnnotation(path){
  const p=path.pts[0],f=path.inkFormat||{},n=Number(f.size)||22,x=p.x+(Number(f.indent)||0)*n;
@@ -364,20 +420,20 @@ function onDown(e){if(e.pointerType==='touch')return;if(e.pointerType==='touch'&
  }
  if(tool==='beam'){let hit=e.target.closest('[data-member]');if(!hit){msg('큰보는 기둥 중심을 차례로 터치하세요.');return}let i=+hit.getAttribute('data-member');if(beamStart===null){beamStart=i;msg('연결할 두 번째 기둥을 터치하세요.');return}if(i===beamStart)return;let a=members[beamStart],b=members[i];snapshot();paths.push({kind:'wall',closed:false,pts:[{x:a.x,y:a.y},{x:b.x,y:b.y}],thickness:300,wallRole:'beam',wallAlign:'center',color:color()});beamStart=null;mode('select');autosave();msg('기둥 사이 큰보를 연결했습니다.');return}
  if(['column','steel','steelbeam'].includes(tool)){snapshot();let beam=tool.includes('beam');members.push({kind:tool,x:p.x,y:p.y,w:beam?500:400,h:beam?250:400});rememberCreated('member',members.length-1);selected={type:'member',i:members.length-1};mode('select');selected={type:'member',i:members.length-1};render();msg('구조부재를 배치했습니다. 치수와 위치를 수정하세요.');return}
- if(['rect','lshape','ushape','wall','smallbeam'].includes(tool)){if(interaction)return;selected=null;preview=null;interaction={type:'preset',id:e.pointerId,start:p,end:p,kind:tool};svg.setPointerCapture(e.pointerId);return}
+ if(['rect','lshape','ushape','wall','smallbeam'].includes(tool)){if(interaction)return;selected=null;preview=null;interaction={type:'preset',id:e.pointerId,start:tool==='wall'?snapPlanWall(p,null):p,end:p,kind:tool};svg.setPointerCapture(e.pointerId);return}
  if(tool==='free'){free=[p];interaction={type:'free',id:e.pointerId,start:p,held:false,last:p,samples:[p]};svg.setPointerCapture(e.pointerId);pressTimer=setTimeout(()=>{if(interaction?.type==='free'){interaction.held=true;interaction.last=free.at(-1)||interaction.start;render();msg('직선 보정 중: 펜을 떼지 말고 움직이면 각도와 길이가 바뀝니다.')}},650);render();return}
  if(tool==='erase'){$('eraserCursor').setAttribute('visibility','visible');$('eraserCursor').setAttribute('cx',p.x);$('eraserCursor').setAttribute('cy',p.y);$('eraserCursor').setAttribute('r',+$('eraseSize').value/2);snapshot();interaction={type:'erase',id:e.pointerId,changed:false};interaction.changed=eraseAt(p);svg.setPointerCapture(e.pointerId);render();return}
  let member=e.target.closest('[data-member]');if(member){let i=+member.getAttribute('data-member');selected={type:'member',i};interaction={type:'memberDrag',id:e.pointerId,i,start:p,original:{x:members[i].x,y:members[i].y},moved:false};svg.setPointerCapture(e.pointerId);render();return}
  let v=e.target.getAttribute('data-vertex'),edge=e.target.getAttribute('data-edge'),pi=e.target.getAttribute('data-path');if(v!==null&&pi!==null){selected={type:'vertex',pi:+pi,i:+v};interaction={type:'drag',id:e.pointerId,pi:+pi,i:+v,start:p,original:{...paths[+pi].pts[+v]},moved:false};svg.setPointerCapture(e.pointerId)}else if(edge!==null&&pi!==null)selected={type:'edge',pi:+pi,i:+edge};else selected=null;if(joinFirst!==null&&selected&&selected.pi!==joinFirst){joinWith(selected.pi);return}render()}
 function onMove(e){if(e.pointerType==='touch')return;if(tool==='erase'&&e.pointerType!=='touch'){let q=point(e),cursor=$('eraserCursor');cursor.setAttribute('visibility','visible');cursor.setAttribute('cx',q.x);cursor.setAttribute('cy',q.y);cursor.setAttribute('r',+$('eraseSize').value/2)}if(!interaction||e.pointerId!==interaction.id)return;let p=point(e),d=interaction;
  if(d.type==='free'){if(d.held){d.last=p;free=[d.start,p];render()}else if(distance(p,free.at(-1))>2){free.push(p);d.samples.push(p);d.last=p;clearPress();pressTimer=setTimeout(()=>{if(interaction?.type==='free'){interaction.held=true;interaction.last=free.at(-1);free=[interaction.start,interaction.last];render();msg('직선 보정: 펜을 움직여 방향과 길이를 조절하세요.')}},650);render()}}
- else if(d.type==='preset'){d.end=p;preview=['wall','smallbeam'].includes(d.kind)?[d.start,p]:presetPoints(d.kind,d.start,p).concat([presetPoints(d.kind,d.start,p)[0]]);render()}
+ else if(d.type==='preset'){if(d.kind==='wall')p=snapPlanWall(p,d.start);d.end=p;preview=['wall','smallbeam'].includes(d.kind)?[d.start,p]:presetPoints(d.kind,d.start,p).concat([presetPoints(d.kind,d.start,p)[0]]);render()}
  else if(d.type==='erase'){d.changed=eraseAt(p)||d.changed;render()}
  else if(d.type==='drag'||d.type==='memberDrag'){let dx=p.x-d.start.x,dy=p.y-d.start.y;if(Math.hypot(dx,dy)>1&&!d.moved){snapshot();d.moved=true}if(d.moved){if(d.type==='drag')paths[d.pi].pts[d.i]={x:d.original.x+dx,y:d.original.y+dy};else Object.assign(members[d.i],{x:d.original.x+dx,y:d.original.y+dy});render()}}
 }
 function onUp(e){if(e.pointerType==='touch')return;if(!interaction||e.pointerId!==interaction.id)return;clearPress();let d=interaction;interaction=null;
  if(d.type==='free'){let source=d.samples||free,simplified=simplify(source,4),xs=source.map(p=>p.x),ys=source.map(p=>p.y),bw=Math.max(...xs)-Math.min(...xs),bh=Math.max(...ys)-Math.min(...ys);let isHoldRect=d.held&&source.length>=5&&bw>18&&bh>18&&distance(source[0],source.at(-1))<Math.max(35,Math.min(bw,bh)*.55);let arr=d.held?[d.start,point(e)]:simplified;free=[];if(isHoldRect){snapshot();paths.push({kind:'polygon',closed:true,pts:presetPoints('rect',{x:Math.min(...xs),y:Math.min(...ys)},{x:Math.max(...xs),y:Math.max(...ys)}),color:color()});rememberCreated('path',paths.length-1);msg('길게 누른 뒤 드래그하여 사각형을 추가했습니다.')}else if(arr.length>=2&&distance(arr[0],arr.at(-1))>2){snapshot();paths.push({kind:'stroke',closed:false,pts:arr,color:color()});rememberCreated('path',paths.length-1);msg('선 하나를 추가했습니다. 실행 취소는 마지막 선 하나만 되돌립니다.')}else msg('너무 짧은 선은 저장하지 않았습니다.')}
- else if(d.type==='preset'){preview=null;let end=point(e);if(distance(d.start,end)<8){render();return msg('시작점에서 끝점까지 드래그하세요.');}if(['rect','lshape','ushape'].includes(d.kind)){const thickness=wallOptions(true,[]).thickness/unitScale;const w=Math.abs(end.x-d.start.x),h=Math.abs(end.y-d.start.y);if(Math.min(w,h)<=2*thickness){render();return msg('외벽 크기가 벽 두께에 비해 너무 작습니다. 더 크게 그려 주세요.');}}snapshot();if(d.kind==='wall'||d.kind==='smallbeam'){let pts=[d.start,end];paths.push({...(d.kind==='smallbeam'?{kind:'wall',thickness:250,wallRole:'beam',wallAlign:'center'}:wallOptions(false,pts)),closed:false,pts,color:color()})}else {let pts=presetPoints(d.kind,d.start,end);paths.push({...wallOptions(true,pts),closed:true,pts,color:color()})}rememberCreated('path',paths.length-1);mode('select');msg('형상을 추가했습니다. 선택 모드에서 치수를 수정할 수 있습니다.')}
+ else if(d.type==='preset'){preview=null;let end=d.kind==='wall'?snapPlanWall(point(e),d.start):point(e);if(distance(d.start,end)<8){render();return msg('시작점에서 끝점까지 드래그하세요.');}if(['rect','lshape','ushape'].includes(d.kind)){const thickness=wallOptions(true,[]).thickness/unitScale;const w=Math.abs(end.x-d.start.x),h=Math.abs(end.y-d.start.y);if(Math.min(w,h)<=2*thickness){render();return msg('외벽 크기가 벽 두께에 비해 너무 작습니다. 더 크게 그려 주세요.');}}snapshot();if(d.kind==='wall'||d.kind==='smallbeam'){let pts=[d.start,end];paths.push({...(d.kind==='smallbeam'?{kind:'wall',thickness:250,wallRole:'beam',wallAlign:'center'}:wallOptions(false,pts)),closed:false,pts,color:color()})}else {let pts=presetPoints(d.kind,d.start,end);paths.push({...wallOptions(true,pts),presetKind:d.kind,closed:true,pts,color:color()})}rememberCreated('path',paths.length-1);mode('select');msg('형상을 추가했습니다. 선택 모드에서 치수를 수정할 수 있습니다.')}
  else if(d.type==='erase'){if(!d.changed)history.pop();selected=null}render();autosave()}
 
 // Finger gestures never draw: one-finger vertical scroll, two-finger pinch zoom.
@@ -388,7 +444,7 @@ function onFingerMove(e){if(e.pointerType!=='touch'||!touchPoints.has(e.pointerI
 function onFingerUp(e){if(e.pointerType!=='touch')return;touchPoints.delete(e.pointerId);touchGesture=touchPoints.size===1?{type:'scroll',y:[...touchPoints.values()][0].y}:null}
 svg.addEventListener('pointerdown',onFingerDown);svg.addEventListener('pointermove',onFingerMove);svg.addEventListener('pointerup',onFingerUp);svg.addEventListener('pointercancel',onFingerUp);
 svg.addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();zoom(e.deltaY<0?1.15:.87)}},{passive:false});svg.addEventListener('pointerdown',onDown);svg.addEventListener('pointermove',onMove);svg.addEventListener('pointerup',onUp);svg.addEventListener('pointercancel',e=>{if(interaction?.id!==e.pointerId)return;if(interaction.type==='preset'){interaction=null;preview=null;clearPress();render();}else onUp(e);});
-function applyEdge(){if(selected?.type!=='edge')return;let target=+$('edgeLength').value;if(!(target>0))return msg('올바른 치수를 입력하세요.');let p=getSelected(),i=selected.i,old=segLen(p,i);if(old<.00001)return;snapshot();let ratio=target/old;if(!measured){unitScale=target/distance(...seg(p,i));measured=true}else if($('resizeMode').value==='scale'){let anchor={...p.pts[0]};paths.forEach(path=>path.pts=path.pts.map(q=>({x:anchor.x+(q.x-anchor.x)*ratio,y:anchor.y+(q.y-anchor.y)*ratio})));measured=true}else{let j=(i+1)%p.pts.length,a=p.pts[i],b=p.pts[j];let nb={x:a.x+(b.x-a.x)*ratio,y:a.y+(b.y-a.y)*ratio};let dx=nb.x-b.x,dy=nb.y-b.y;if(p.closed){ // preserve all vertices and avoid coincident neighbors
+function applyEdge(){if(selected?.type!=='edge')return;let target=+$('edgeLength').value;if(!(target>0))return msg('올바른 치수를 입력하세요.');let p=getSelected(),i=selected.i,old=segLen(p,i);if(old<.00001)return;if(axisRectangle(p)&&$('resizeMode').value!=='scale'){const next=rectResize(p.pts,i,target,unitScale);if(!next)return msg('올바른 치수를 입력하세요.');snapshot();p.pts=next;p.presetKind='rect';measured=true;render();autosave();return msg('마주 보는 외벽을 함께 보정했습니다. 직사각형을 유지합니다.')}snapshot();let ratio=target/old;if(!measured){unitScale=target/distance(...seg(p,i));measured=true}else if($('resizeMode').value==='scale'){let anchor={...p.pts[0]};paths.forEach(path=>path.pts=path.pts.map(q=>({x:anchor.x+(q.x-anchor.x)*ratio,y:anchor.y+(q.y-anchor.y)*ratio})));measured=true}else{let j=(i+1)%p.pts.length,a=p.pts[i],b=p.pts[j];let nb={x:a.x+(b.x-a.x)*ratio,y:a.y+(b.y-a.y)*ratio};let dx=nb.x-b.x,dy=nb.y-b.y;if(p.closed){ // preserve all vertices and avoid coincident neighbors
 if(p.pts.some((q,k)=>k!==j&&distance(q,nb)<2)){history.pop();return msg('다른 모서리와 겹치는 치수입니다. 값을 확인하세요.')}p.pts[j]=nb;
 }else{for(let k=j;k<p.pts.length;k++)p.pts[k]={x:p.pts[k].x+dx,y:p.pts[k].y+dy}}}render();autosave();msg('선분 길이를 적용했습니다. 꼭짓점 개수는 유지됩니다.')}
 function applyVertex(){if(selected?.type!=='vertex')return;let x=+$('vx').value,y=+$('vy').value;if(!Number.isFinite(x)||!Number.isFinite(y))return;snapshot();getSelected().pts[selected.i]={x:x/unitScale,y:y/unitScale};render();msg('모서리 좌표를 적용했습니다.')}
@@ -398,13 +454,13 @@ function exportSVG(){download(new Blob([makeSVG()],{type:'image/svg+xml'}),'현�
 function exportJPG(){rasterExport('image/jpeg','현장도면.jpg')}
 function rasterExport(mime,name){let src=URL.createObjectURL(new Blob([makeSVG()],{type:'image/svg+xml'})),im=new Image();im.onload=()=>{let c=document.createElement('canvas');c.width=1800;c.height=1300;let ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(im,0,0,c.width,c.height);SM47Export.padded(c).toBlob(b=>download(b,name),mime,.92);URL.revokeObjectURL(src)};im.src=src}
 function exportPNG(){let src=URL.createObjectURL(new Blob([makeSVG()],{type:'image/svg+xml'})),im=new Image();im.onload=()=>{let c=document.createElement('canvas');c.width=1800;c.height=1300;let ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(im,0,0,c.width,c.height);SM47Export.downloadCanvas(c,b=>download(b,'현장도면.png'));URL.revokeObjectURL(src)};im.src=src}
-function exportDXF(){if(!paths.some(p=>p.pts.length>=2)&&!members.length)return msg('도면을 먼저 그려주세요.');let s='0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n';for(let p of paths){if(p.kind==='wall'){
+function exportDXF(){if(!paths.some(p=>p.pts.length>=2)&&!members.length)return msg('도면을 먼저 그려주세요.');let s='0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n';const joined=wallBoundaryMap();for(const [pi,p] of paths.entries()){if(p.kind==='wall'){
   const layer=p.wallRole==='beam'?'BEAM':p.wallRole==='exterior'?'EXTERIOR_WALL':'WALL';
-  for(const loop of wallLoops(p))for(let k=0;k<loop.length;k++){const u=loop[k],v=loop[(k+1)%loop.length];if(distance(u,v)<.00001)continue;s+=`0\nLINE\n8\n${layer}\n10\n${(u.x*unitScale).toFixed(3)}\n20\n${(-u.y*unitScale).toFixed(3)}\n30\n0\n11\n${(v.x*unitScale).toFixed(3)}\n21\n${(-v.y*unitScale).toFixed(3)}\n31\n0\n`;}
+  for(const [u,v] of outlineSegments(p,pi,joined)){if(distance(u,v)<.00001)continue;s+=`0\nLINE\n8\n${layer}\n10\n${(u.x*unitScale).toFixed(3)}\n20\n${(-u.y*unitScale).toFixed(3)}\n30\n0\n11\n${(v.x*unitScale).toFixed(3)}\n21\n${(-v.y*unitScale).toFixed(3)}\n31\n0\n`;}
   continue;
  }
  let n=p.closed?p.pts.length:p.pts.length-1;for(let i=0;i<n;i++){let [a,b]=seg(p,i);
- s+=`0\nLINE\n8\nOUTLINE\n10\n${(a.x*unitScale).toFixed(3)}\n20\n${(-a.y*unitScale).toFixed(3)}\n30\n0\n11\n${(b.x*unitScale).toFixed(3)}\n21\n${(-b.y*unitScale).toFixed(3)}\n31\n0\n`}}for(let m of members){let x=m.x*unitScale,y=m.y*unitScale,w=m.w/2,h=m.h/2;let pts=[[x-w,y-h],[x+w,y-h],[x+w,y+h],[x-w,y+h]];for(let i=0;i<4;i++){let a=pts[i],b=pts[(i+1)%4];s+=`0\nLINE\n8\nSTRUCTURE\n10\n${a[0]}\n20\n${-a[1]}\n30\n0\n11\n${b[0]}\n21\n${-b[1]}\n31\n0\n`}}for(let d of doors){let pts=doorGeometry(d);let chain=[d.hinge,d.leaf];for(let i=0;i<chain.length-1;i++){let a=chain[i],b=chain[i+1];s+=`0\nLINE\n8\nDOOR\n10\n${(a.x*unitScale).toFixed(3)}\n20\n${(-a.y*unitScale).toFixed(3)}\n30\n0\n11\n${(b.x*unitScale).toFixed(3)}\n21\n${(-b.y*unitScale).toFixed(3)}\n31\n0\n`;}for(let i=1;i<pts.length;i++){let a=pts[i-1],b=pts[i];s+=`0\nLINE\n8\nDOOR_SWING\n10\n${(a.x*unitScale).toFixed(3)}\n20\n${(-a.y*unitScale).toFixed(3)}\n30\n0\n11\n${(b.x*unitScale).toFixed(3)}\n21\n${(-b.y*unitScale).toFixed(3)}\n31\n0\n`;}}s+='0\nENDSEC\n0\nEOF\n';download(new Blob([s],{type:'application/dxf'}),'현장도면.dxf')}
+ s+=`0\nLINE\n8\nOUTLINE\n10\n${(a.x*unitScale).toFixed(3)}\n20\n${(-a.y*unitScale).toFixed(3)}\n30\n0\n11\n${(b.x*unitScale).toFixed(3)}\n21\n${(-b.y*unitScale).toFixed(3)}\n31\n0\n`}}for(let m of members){let x=m.x*unitScale,y=m.y*unitScale,w=m.w/2,h=m.h/2;let angle=(m.angle||0)*Math.PI/180,c=Math.cos(angle),sn=Math.sin(angle);let pts=[[-w,-h],[w,-h],[w,h],[-w,h]].map(([u,v])=>[x+u*c-v*sn,y+u*sn+v*c]);for(let i=0;i<4;i++){let a=pts[i],b=pts[(i+1)%4];s+=`0\nLINE\n8\nSTRUCTURE\n10\n${a[0]}\n20\n${-a[1]}\n30\n0\n11\n${b[0]}\n21\n${-b[1]}\n31\n0\n`}}for(let d of doors){let pts=doorGeometry(d);let chain=[d.hinge,d.leaf];for(let i=0;i<chain.length-1;i++){let a=chain[i],b=chain[i+1];s+=`0\nLINE\n8\nDOOR\n10\n${(a.x*unitScale).toFixed(3)}\n20\n${(-a.y*unitScale).toFixed(3)}\n30\n0\n11\n${(b.x*unitScale).toFixed(3)}\n21\n${(-b.y*unitScale).toFixed(3)}\n31\n0\n`;}for(let i=1;i<pts.length;i++){let a=pts[i-1],b=pts[i];s+=`0\nLINE\n8\nDOOR_SWING\n10\n${(a.x*unitScale).toFixed(3)}\n20\n${(-a.y*unitScale).toFixed(3)}\n30\n0\n11\n${(b.x*unitScale).toFixed(3)}\n21\n${(-b.y*unitScale).toFixed(3)}\n31\n0\n`;}}s+='0\nENDSEC\n0\nEOF\n';download(new Blob([s],{type:'application/dxf'}),'현장도면.dxf')}
 function sarchExportStamp147(){const d=new Date(),p=n=>String(n).padStart(2,'0');return ''+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())}
 function sarchDrawingExportName147(){const n=smDrawSites.find(s=>s.id===smDrawSiteId)?.name||'현장도면';return String(n).replace(/[\\/:*?"<>|]/g,'_').slice(0,65)+'_도면작성_'+sarchExportStamp147()+'.json'}
 function sarchDrawingFile(){stashSheet();return new File([JSON.stringify({version:7,sheets,activeSheetId:sheetId,...state()},null,2)],sarchDrawingExportName147(),{type:'application/json'});}window.SARCHProjectBridge=sarchDrawingFile;function saveJSON(){const f=sarchDrawingFile();download(f,f.name);window.SARCHBackupMark?.()}
@@ -655,7 +711,7 @@ panel.appendChild(sm52Camera);
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',arrange);
  else arrange();
 })();
-</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=245',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();</script><style id="smetric-v66-update-style">
+</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=246',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();</script><style id="smetric-v66-update-style">
 #smetric-v66-update{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(16px);z-index:2147483646;max-width:min(90vw,370px);padding:9px 14px;border-radius:11px;background:rgba(24,47,63,.91);color:#e9fff5;box-shadow:0 6px 24px rgba(0,0,0,.16);font:500 12px/1.5 system-ui,sans-serif;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s,transform .3s}
 #smetric-v66-update.visible{opacity:1;transform:translateX(-50%) translateY(0)}
 </style><script id="smetric-v66-auto-update">(function(){'use strict';
@@ -664,7 +720,7 @@ const BASE='/SEOB/';let shown=false;let running=false;
 function toast(message){if(shown)return;shown=true;let el=document.getElementById('smetric-v66-update');if(!el){el=document.createElement('div');el.id='smetric-v66-update';el.setAttribute('role','status');el.setAttribute('aria-live','polite');document.body.appendChild(el)}el.textContent=message;requestAnimationFrame(()=>el.classList.add('visible'));setTimeout(()=>{el.classList.remove('visible');setTimeout(()=>el.remove(),350)},4500)}
 function status(worker){return new Promise(resolve=>{if(!worker)return resolve(null);const ch=new MessageChannel();let timer=setTimeout(()=>resolve(null),4500);ch.port1.onmessage=e=>{clearTimeout(timer);resolve(e.data)};try{worker.postMessage({type:'SMETRIC_OFFLINE_STATUS'},[ch.port2])}catch(e){clearTimeout(timer);resolve(null)}})}
 async function run(){if(running||!navigator.onLine)return;running=true;try{
- const reg=await navigator.serviceWorker.register(BASE+'seob-sw.js?v=245',{scope:BASE,updateViaCache:'none'});
+ const reg=await navigator.serviceWorker.register(BASE+'seob-sw.js?v=246',{scope:BASE,updateViaCache:'none'});
  await reg.update();
  // New worker may be installing; only report success after it has activated and cached all files.
  let worker=reg.active;if(reg.installing){await new Promise(resolve=>{const w=reg.installing;const timeout=setTimeout(resolve,18000);w.addEventListener('statechange',()=>{if(w.state==='activated'||w.state==='redundant'){clearTimeout(timeout);resolve()}})});worker=reg.active}
@@ -738,8 +794,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)run()});
 <script defer src="../sarch-workspace-v142.js?v=161"></script>
 <link rel="stylesheet" href="../sarch-shell-v145.css?v=147">
 <script defer src="../sarch-shell-v145.js?v=145"></script>
-<script defer src="../sarch-drawing-tools-v144.js?v=241"></script>
-<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=245"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=241"><script defer src="../sarch-theme-v214.js?v=225"></script><link rel="stylesheet" href="../sarch-ink-v233.css"><script src="../sarch-ink-v233.js"></script><script>
+<script defer src="../sarch-drawing-tools-v144.js?v=246"></script>
+<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=241"><script defer src="../sarch-theme-v214.js?v=225"></script><link rel="stylesheet" href="../sarch-ink-v233.css"><script src="../sarch-ink-v233.js"></script><script>
 (function(){
 function isInk(p){return !!p.sarchInk&&(p.kind==='stroke'||p.kind==='polygon'||p.kind==='annotation')}
 function asStroke(p){
