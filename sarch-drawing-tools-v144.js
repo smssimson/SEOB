@@ -98,8 +98,8 @@ function init(){
  note(outer,"사각형 외벽의 한 변을 선택해 실측 치수를 입력하면 반대편도 함께 보정됩니다.");
  const thickness=get("defaultThickness");if(thickness){thickness.value=150;const wrap=thickness.closest("label");if(wrap)wrap.remove();label("내벽 두께 (mm)",thickness,wall)}
  label("선 기준",select("sarchInnerAlign",[["center","벽 중심선"],["left","진행 방향 왼쪽"],["right","진행 방향 오른쪽"]]),wall);
- move("modeWall",wall);command(wall,"sarchConvertWall","선 → 벽체",()=>convertSelectedWall());
- note(wall,"기존 벽체 근처에서 자동 접합되며, 수평·수직 방향으로 자동 스냅됩니다.");
+ const wallButton=move("modeWall",wall);if(wallButton){wallButton.onclick=()=>mode("wall");wallButton.textContent="╱ 내부 벽체 그리기"}command(wall,"sarchConvertWall","선 → 벽체",()=>convertSelectedWall());
+ note(wall,"내부 벽체 그리기를 누른 뒤 펜 또는 마우스로 시작점에서 끝점까지 드래그하세요. 기존 벽체에 자동 접합됩니다.");
  for(const id of ["modeColumn","modeSteel","modeBeam","modeSmallbeam","modeSteelbeam"])move(id,member);
  note(member,"기둥은 위치를 찍고, 큰보는 두 기둥을 선택하세요. 상세 치수는 선택 항목에서 변경합니다.");
  label("문 폭 (mm)",number("sarchQuickDoorWidth",900),door);
@@ -115,40 +115,17 @@ function init(){
  // Empty original tool containers must not consume space.
  for(const e of member.querySelectorAll(".toolbar"))if(!e.querySelector("button,input,select"))e.hidden=true;
  const eraser=get("modeErase");
- if(eraser){
-  const group=document.createElement("span");
-  group.className="sarch-eraser-unit-v148";
-  eraser.parentNode.insertBefore(group,eraser);
-  group.append(eraser,eraseOptions);
- }else panes.edit.appendChild(eraseOptions);
- // Old toolbar helpers may reparent live buttons after the first layout pass.
- // Recover the same original nodes without cloning, on every relevant mutation.
+ const eraserGroup=make("span",{class:"sarch-eraser-unit-v148 sarch-eraser-shared-v248"});
+ if(eraser)eraserGroup.append(eraser,eraseOptions);
+ let activePane=outer;
  function syncEraser(){
-  const activeButton=document.getElementById("modeErase");
-  const options=document.getElementById("sarchEraseOptions148");
-  if(!activeButton||!options||!panes.edit.contains(activeButton))return;
-  let group=activeButton.parentElement?.classList.contains("sarch-eraser-unit-v148")
-    ?activeButton.parentElement:null;
-  if(!group){
-   group=document.createElement("span");
-   group.className="sarch-eraser-unit-v148";
-   activeButton.parentNode.insertBefore(group,activeButton);
-   group.appendChild(activeButton);
-  }
-  if(options.parentElement!==group)group.appendChild(options);
-  options.hidden=!activeButton.classList.contains("active");
+  if(!eraser)return;
+  if(eraser.parentElement!==eraserGroup)eraserGroup.prepend(eraser);
+  if(eraseOptions.parentElement!==eraserGroup)eraserGroup.append(eraseOptions);
+  if(eraserGroup.parentElement!==activePane)activePane.insertBefore(eraserGroup,activePane.querySelector(".sarch-plan-hint"));
+  eraseOptions.hidden=!eraser.classList.contains("active");
  }
- // Child-list and class changes both matter; hidden changes aren't observed.
- new MutationObserver(syncEraser).observe(panes.edit,{
-  childList:true,subtree:true,attributes:true,attributeFilter:["class"]
- });
- document.addEventListener("click",event=>{
-  const target=event.target?.closest?.("button");
-  if(target&&(target.id?.startsWith("mode")||target.closest("#sarchDrawTabs144"))){
-   queueMicrotask(syncEraser);
-   requestAnimationFrame(syncEraser);
-  }
- });
+ if(eraser)new MutationObserver(syncEraser).observe(eraser,{attributes:true,attributeFilter:["class"]});
  syncEraser();
 
  // Keep export, sharing and import in the permanent right-side edit panel.
@@ -184,6 +161,7 @@ function init(){
    tabs[type.key].setAttribute("aria-selected",String(on));
    tabs[type.key].tabIndex=on?0:-1;
   }
+  activePane=panes[key];syncEraser();
   if(focus)tabs[key].focus();
  }
  for(const kind of kinds){

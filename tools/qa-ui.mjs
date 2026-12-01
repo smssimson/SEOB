@@ -94,6 +94,8 @@ async function check(mod,width,height){
     await page.waitForSelector("body.sarch-drawing-v148",{timeout:10000});
     const scaleReady=await page.evaluate(()=>{const el=document.getElementById("sarchPlanScale");return !!el&&el.step==="any"&&!!el.closest("#side .sm-drawing-output")&&document.querySelectorAll("#sarchPlanScale").length===1&&!!document.querySelector("#sarchDrawPanel144-outer:not([hidden])")});
     report(id,"drawing scale input mounted and toolbar initialized",scaleReady&&errors.length===0,JSON.stringify(errors));
+    const eraserTabs=await page.evaluate(()=>{const keys=["outer","wall","member","door","edit"],out=[];for(const k of keys){document.getElementById("sarchDrawTab144-"+k).click();const b=document.getElementById("modeErase"),pane=document.getElementById("sarchDrawPanel144-"+k);out.push(!!b&&pane.contains(b)&&b.getBoundingClientRect().width>0&&document.querySelectorAll("#modeErase").length===1)}document.getElementById("sarchDrawTab144-outer").click();return out});
+    report(id,"same live eraser available in all five tabs",eraserTabs.every(Boolean),JSON.stringify(eraserTabs));
     const nav=page.locator("#sarchDrawTabs144 [role=tab]");
     const labels=await nav.allTextContents();
     const initCount=await nav.count();
@@ -152,6 +154,12 @@ async function check(mod,width,height){
       await page.locator("#modeRect").click();
       await page.mouse.click(b.x+b.width*.4,b.y+b.height*.4);
       report(id,"rectangle tap does not create phantom box",await page.evaluate(()=>paths.length)===countBefore+1);
+      await page.locator("#sarchDrawTab144-wall").click();
+      await page.locator("#modeWall").click();
+      const wallBefore=await page.evaluate(()=>paths.length);
+      await page.mouse.move(b.x+b.width*.36,b.y+b.height*.32);await page.mouse.down();await page.mouse.move(b.x+b.width*.36,b.y+b.height*.55,{steps:12});await page.mouse.up();
+      const wallResult=await page.evaluate(()=>{const p=paths.at(-1);return {count:paths.length,role:p?.wallRole,finite:p?.pts.every(q=>Number.isFinite(q.x)&&Number.isFinite(q.y)),outline:!!document.querySelector('[data-wall-outline="'+(paths.length-1)+'"]'),mode:tool}});
+      report(id,"interior wall real pointer drag renders and remains active",wallResult.count===wallBefore+1&&wallResult.role==="interior"&&wallResult.finite&&wallResult.outline&&wallResult.mode==="wall",JSON.stringify(wallResult));
       await page.locator("#sarchDrawTab144-edit").click();
       await page.locator("#modeSelect").click();
     }

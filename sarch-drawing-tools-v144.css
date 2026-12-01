@@ -215,3 +215,9 @@ body.sarch-drawing-v144 .sarch-plan-hint{flex-basis:100%;font-size:12px;color:va
 body.sarch-drawing-v144 .sarch-draw-pane-v144 button.active{outline:2px solid var(--sa-accent,#65c5ff);outline-offset:-2px}
 body.sarch-drawing-v144 .sarch-draw-pane-v144 .toolbar[hidden]{display:none!important}
 @media(max-width:800px){body.sarch-drawing-v144 #sarchDrawTabs144{grid-template-columns:repeat(3,minmax(0,1fr))!important}body.sarch-drawing-v144 #sarchDrawTabs144 #sm52FixedCamera{width:100%!important;max-width:none!important;grid-column:1/-1;height:36px!important;min-height:36px!important}}
+
+/* v248: one live eraser, docked at the right of every tool pane. */
+body.sarch-drawing-v148 .sarch-draw-pane-v144 .sarch-eraser-shared-v248{margin-inline-start:auto!important;justify-content:flex-end!important;flex-wrap:wrap!important}
+body.sarch-drawing-v148 .sarch-draw-pane-v144 .sarch-plan-hint{order:10;width:100%}
+body.sarch-drawing-v148 .sarch-draw-pane-v144 .sarch-eraser-shared-v248{order:9}
+@media(max-width:650px){body.sarch-drawing-v148 .sarch-draw-pane-v144 .sarch-eraser-shared-v248{max-width:100%!important}}
