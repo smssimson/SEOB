@@ -203,6 +203,27 @@ async function check(mod,width,height){
       report(id,"crack width preset is 0.1 mm only; historical 0.15 stays editable but not in list",
         !!crackWidths.valid&&crackWidths.oldValueSaved,
         JSON.stringify(crackWidths).slice(0,580));
+      const unitEditor=await page.evaluate(()=>{
+        const old=state,oldSelection=selected;
+        try{
+          const d={id:886601,pageId:state.activePage,types:['구조체 균열'],point:{x:60,y:80},width:'0.15',length:'1000',count:1,photos:[]};
+          state={...state,defects:[...state.defects,d]};selected=d.id;refresh();
+          const el=id=>document.getElementById(id),labels=id=>[...el(id).options].map(o=>o.textContent);
+          const ordinary=labels('widthPreset').includes('0.1mm')&&labels('lengthPreset').includes('1000mm')&&el('widthCustom').value==='0.15';
+          const select=el('typeSelect');select.value='마감재 열화';select.dispatchEvent(new Event('change',{bubbles:true}));
+          const mixed=labels('widthPreset').includes('0.5m')&&labels('lengthPreset').includes('1m')&&d.width==='0.15'&&d.length==='1000';
+          el('widthCustomBack').click();el('widthPreset').value='500';el('widthPreset').dispatchEvent(new Event('change',{bubbles:true}));
+          el('lengthPreset').value='2000';el('lengthPreset').dispatchEvent(new Event('change',{bubbles:true}));
+          const preset=d.width==='500'&&d.length==='2000'&&Math.abs(measuredQty(d)-1)<1e-9;
+          el('widthPreset').value='__custom__';el('widthPreset').dispatchEvent(new Event('change',{bubbles:true}));el('widthCustom').value='0.123';el('widthCustom').dispatchEvent(new Event('input',{bubbles:true}));
+          const custom=d.width==='123'&&Math.abs(measuredQty(d)-.246)<1e-9;
+          d.types=['구조체 망상균열'];refresh();const network=labels('widthPreset').includes('0.1m');
+          d.types=['비구조체 이질재 균열'];refresh();const joint=labels('widthPreset').includes('0.1m')&&defectGroup(d)==='비구조체';
+          const order=[...el('typeSelect').querySelectorAll('optgroup')][1];const names=[...order.options].map(o=>o.textContent);
+          return {ordinary,mixed,preset,custom,network,joint,order:names.slice(0,4).join('|')==='균열|이질재 균열|마감재 열화|누수흔적'};
+        }catch(e){return {error:String(e)}}finally{state=old;selected=oldSelection;refresh();draw()}
+      });
+      report(id,"ordinary crack mm, mixed and map/joint crack m, custom input and type order",Object.values(unitEditor).every(x=>x===true),JSON.stringify(unitEditor));
       const nineColumnReport=await page.evaluate(async()=>{
         const samples={project:'QA 임시 현장',pages:[{name:'지상1층'}],defects:[
           {id:601,pageId:0,location:'정면 기둥',types:['콘크리트 손상(박리·박락·파손)'],width:100,length:200,count:1,photos:[]},
@@ -223,11 +244,11 @@ async function check(mod,width,height){
             const cell=[...doc.getElementsByTagName('c')].find(x=>x.getAttribute('r')===ref);
             return cell?.getElementsByTagName('t')[0]?.textContent||'';
           };
-          const expected=[['0.1','0.2','-'],['0.1','1.0','9'],['0.2','4.0','-'],['1.0','2.0','-'],['0.1','0.3','1']];
+          const expected=[['0.1','0.2','-'],['0.1','1000','9'],['0.0002','4.0','-'],['1.0','2.0','-'],['0.1','0.3','1']];
           const actual=expected.map((_,i)=>['E','F','G'].map(c=>byAddress(c+(i+4))));
           const preset=Array.from({length:20},(_,i)=>Number(((i+1)/10).toFixed(1)));
           return {valid:!doc.querySelector('parsererror'),nineCols:xml.includes('A1:I1')&&xml.includes('A2:I2')&&
-            byAddress('E3')==='폭'&&byAddress('F3')==='길이'&&byAddress('G3')==='개수',
+            byAddress('E3')==='폭(mm)/\n가로(m)'&&byAddress('F3')==='길이(mm)/\n세로(m)'&&byAddress('G3')==='개수',
             cellValues:JSON.stringify(actual)===JSON.stringify(expected),dataUnchanged:JSON.stringify(samples)===original,
             byteLength:binary.length,actual,presetExpected:!preset.includes(.15)&&preset.includes(.1)&&preset.includes(.2)};
         }catch(error){return {error:String(error)}}
@@ -855,7 +876,7 @@ async function checkThemes(width,height){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-253"&&
+    c.dataset.sarchSceneVersion===t+"-254"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{
