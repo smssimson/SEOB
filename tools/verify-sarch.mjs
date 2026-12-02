@@ -88,7 +88,7 @@ const report=read('sarch-defect-status-v157.js');
 scriptSyntax(report,'sarch-defect-status-v157.js');
 ok(report.includes('SARCHDefectStatusV157')&&report.includes('workbook.xml'),'per-building XLSX report generator');
 ok(report.includes('"폭(mm)/\\n가로(m)","길이(mm)/\\n세로(m)","개수","손상원인추정","조치 필요사항"]')&&!report.includes('"손상원인추정","사진"'),'nine-column XLSX separates width, length and EA without a photo column');
-ok(report.includes('row(3,header,2,30)')&&!report.includes('row(3,["※ 손상원인추정')&&!report.includes('[일반적 추정]'),'header on row 3, no disclaimer/uncertainty suffix');
+ok(report.includes('row(3,header,2,34)')&&!report.includes('row(3,["※ 손상원인추정')&&!report.includes('[일반적 추정]'),'header on row 3, no disclaimer/uncertainty suffix');
 ok(report.includes('row(i+4,[')&&report.includes('A1:I1')&&report.includes('A2:I2'),'data on row 4, title merges span nine columns');
 ok(read("survey/index.html").includes("sm192RenderMarks(ctx,currentDefects(),img,showDefectLabels)")&&read("survey/index.html").includes("g.strokeStyle=annotationColor(d)"),'structural and nonstructural crack color matches defect category on canvas and PNG');
 ok(read("survey/index.html").includes('id="sm170RectBtn"')&&read("survey/index.html").includes('id="sm170JoinBtn"'),'region drawing and joining buttons exist');
