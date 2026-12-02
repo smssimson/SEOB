@@ -235,6 +235,7 @@ ok(rootSW.includes("fetch(req,{cache:'no-cache'})"),'online navigation revalidat
 for(const m of ['survey','drawing','schmidt','tilt']){const s=read(m+'/sw.js');ok(s.includes("SMETRIC_OFFLINE_STATUS")&&s.includes("version:'v"+version.version+"'"),'module cache reports actual version: '+m);}
 const strengthHtml=read('schmidt/index.html');ok(strengthHtml.includes("hideRepeatedDesignStrength(files,summary,marks.length)")&&strengthHtml.includes("setLinkedFormula(summary,ref,'$O$2',24)")&&strengthHtml.includes("setAttribute('formatCode',';;;')"),'SH summary one visible design strength, numeric formulas retained');
 ok(read('tilt/index.html').includes('id="sarch-tilt-pajama-v252"')&&read('sarch-theme-v214.css').includes('v252: tilt-specific critical palette'),'tilt critical palette embedded and shared stylesheet updated');
+ok(read('tilt/index.html').includes('id="sarchTiltApp"')&&read('tilt/index.html').includes('id="sarch-tilt-pajama-v253"')&&read('sarch-theme-v214.css').includes('v253: stronger priority'),'tilt scoped contrast overrides embedded and shared');
 
 
 // v148 drawing: three tool tabs, conditional eraser controls, right-side export retained.
