@@ -225,6 +225,7 @@ ok(received.includes('await inbox.put(')&&received.includes('await run()'),'manu
 const rootSW=read('seob-sw.js');
 const rootCacheVersion=rootSW.match(/smetric-offline-v(\d+)/);
 ok(!!rootCacheVersion&&Number(rootCacheVersion[1])>=version.version,'root offline cache must be at least the published release version');
+for(const m of ['survey','drawing','schmidt','tilt']){const h=read(m+'/index.html'),s=read(m+'/sw.js');ok(h.includes('./sw.js?v='+version.version)&&s.includes('smetric-'+m+'-v'+version.version+'-'),'all local service workers synchronized: '+m);ok(s.includes('sarch-theme-v214.css?v='+version.version)&&h.includes('sarch-theme-v214.css?v='+version.version),'theme cache synchronized: '+m);}
 ok(rootSW.includes('sarch-workspace-v142.js')&&rootSW.includes('sarch-workspace-v142.css'),'new shared assets in root cache');
 ok(rootSW.includes('sarch-transfer-v156.js')&&rootSW.includes('sarch-defect-status-v157.js'),'new data-transfer and report modules cached');
 ok(rootSW.includes('sarch-share-inbox-v1')&&rootSW.includes('req.formData()'),'service worker intercepts shared project file');
@@ -258,7 +259,7 @@ const renderSource=tiltHTML.slice(tiltHTML.indexOf('function render(){'),tiltHTM
 ok(renderSource.lastIndexOf('smTiltDrawValue(p,i)')>renderSource.lastIndexOf('ctx.fillRect(r.x,r.y,r.w,r.h)'), 'measurement boxes painted after building rectangle so they cannot be hidden');
 ok(tiltHTML.includes('if(p.unavailable&&window.smTiltValueVisible===false)')&&tiltHTML.includes("smTiltSyncValueToggle()}save();renderList();render()"),'marking an unavailable point makes the yellow value box visible immediately');
 const pwaVersion=JSON.parse(read('version.json')).version;
-ok(tiltHTML.includes('./sw.js?v=168')&&tiltHTML.includes('seob-sw.js?v='+pwaVersion),'PWA service worker script registrations match the current release version');
+ok(tiltHTML.includes('./sw.js?v='+pwaVersion)&&tiltHTML.includes('seob-sw.js?v='+pwaVersion),'PWA service worker script registrations match the current release version');
 ok(tiltHTML.includes("'#canvasWrap,#items,#detail,#smValueSizeLabel,#smTiltValueToggle'"),'measurement-toggle pointer event must not clear selected tilt point');
 const drawHTML=read('drawing/index.html');
 onlyOnce(drawHTML,'href="../sarch-drawing-tools-v144.css?v=248"','drawing v144 stylesheet');

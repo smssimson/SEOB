@@ -848,7 +848,7 @@ async function checkThemes(width,height){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-250"&&
+    c.dataset.sarchSceneVersion===t+"-251"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{
@@ -904,6 +904,7 @@ async function checkThemes(width,height){
    const stable=before.length===after.length&&before.every((x,i)=>["x","y","w","h"].every(k=>Math.abs(x[k]-after[i][k])<=2));
    const overlay=await page.evaluate(()=>{const a=document.querySelector(".sarch-theme-header-character");return !!a&&a.parentElement.classList.contains("sm43-header-audit")||!!a&&["smSurveyQualityButton","smDrawingQualityButton","qualityCheck","audit"].includes(a.parentElement.id)});
    report(mod+"-"+width,theme+" header layout preserved",stable&&overlay,JSON.stringify({before,after,overlay}));
+   if(mod==="tilt"){const palette=await page.evaluate(()=>{const body=getComputedStyle(document.body),stage=getComputedStyle(document.querySelector(".stage-card")),panel=getComputedStyle(document.querySelector(".side"));return {body:body.backgroundColor,pattern:body.backgroundImage,stage:stage.backgroundColor,panel:panel.backgroundColor}});report(mod+"-"+width,theme+" mint pajama workspace",palette.body==="rgb(212, 237, 225)"&&palette.pattern.includes("174")&&palette.stage==="rgb(238, 249, 242)"&&palette.panel==="rgb(238, 249, 242)",JSON.stringify(palette).slice(0,300));}
    const camera=await page.evaluate(()=>{const c=document.querySelector("#cameraBtn.sarch-camera-tab-v145,#sm52FixedCamera.sarch-camera-tab-v145");return c?{bg:getComputedStyle(c).backgroundImage,w:c.getBoundingClientRect().width,h:c.getBoundingClientRect().height,disabled:c.disabled}:null});
    if(mod!=="drawing"||camera)report(mod+"-"+width,theme+" camera style",!!camera&&camera.bg.includes("data:image/svg+xml")&&camera.w>40&&camera.h>=30,JSON.stringify(camera));
   }

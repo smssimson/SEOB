@@ -373,3 +373,15 @@ html.sarch-native-brand:not([data-module="home"]) body[data-theme="shinchan"] #s
 html.sarch-native-brand:not([data-module="home"]) body[data-theme="shinchan"] .sarch-global-picker select{background:#f7fffa!important;color:#25483e!important}
 html.sarch-native-brand:not([data-module="home"]) body[data-theme="shinchan"] .sarch-work-area-title{background:#d8efe3!important;color:#25483e!important}
 }
+
+/* v251: complete tilt-only Shinchan workspace chrome; never paint the actual measurement canvas. */
+@media screen{
+html.sarch-native-brand[data-module="tilt"][data-sarch-theme="shinchan"] body[data-theme="shinchan"]{--bg:#d4ede1!important;--panel:#e9f7ef!important;--field:#f7fffa!important;--text:#25483e!important;--muted:#496c60!important;--line:#86b6a5!important;--head:#badfce!important;background:#d4ede1 var(--inspection-wallpaper) 0 0/174px 156px fixed!important;color:#25483e!important}
+html.sarch-native-brand[data-module="tilt"][data-sarch-theme="shinchan"] body[data-theme="shinchan"] :is(.workspace,.smetric-unified){background:transparent!important;color:#25483e!important}
+html.sarch-native-brand[data-module="tilt"][data-sarch-theme="shinchan"] body[data-theme="shinchan"] :is(.smetric-common-card,.sm65-sheet-section,.sm65-floorbar,.pagebar,.sm43-group,.sm43-deck,.sm43-tabs,.toolbar,.smetric-quality,.smetric-sitebar,#sarchFloor135){background-color:#e6f5ed!important;background-image:linear-gradient(#e6f5ed99,#e6f5ed99),var(--inspection-wallpaper)!important;background-size:auto,174px 156px!important;color:#25483e!important;border-color:#86b6a5!important}
+html.sarch-native-brand[data-module="tilt"][data-sarch-theme="shinchan"] body[data-theme="shinchan"] :is(.stage-card,.side,.smetric-output,.side .section,.side .entry,.side .item){background-color:#eef9f2!important;background-image:none!important;color:#25483e!important;border-color:#86b6a5!important}
+html.sarch-native-brand[data-module="tilt"][data-sarch-theme="shinchan"] body[data-theme="shinchan"] :is(.stage-card,.side,.sm65-sheet-section,.sm43-group,.smetric-common-card) :is(h2,h3,label,.hint,.sm43-group-title){color:#25483e!important;text-shadow:none!important}
+html.sarch-native-brand[data-module="tilt"][data-sarch-theme="shinchan"] body[data-theme="shinchan"] .canvas-wrap{background-color:#eef9f2!important;background-image:none!important;border-color:#86b6a5!important}
+html.sarch-native-brand[data-module="tilt"][data-sarch-theme="shinchan"] body[data-theme="shinchan"] #smNewSheetModal>div{background:#e9f7ef!important;color:#25483e!important;border-color:#86b6a5!important}
+html.sarch-native-brand[data-module="tilt"][data-sarch-theme="shinchan"] body[data-theme="shinchan"] #smNewSheetModal>div p{color:#496c60!important}
+}
