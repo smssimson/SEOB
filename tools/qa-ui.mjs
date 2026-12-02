@@ -848,7 +848,7 @@ async function checkThemes(width,height){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-225"&&
+    c.dataset.sarchSceneVersion===t+"-250"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{
@@ -872,6 +872,8 @@ async function checkThemes(width,height){
     let visible=0;for(let k=3;k<a.length;k+=4*89)if(a[k]>12)visible++;
     return visible>10;
    });
+   const iconsOK=cards.every((card,i)=>{const el=card.querySelector(".module-icon"),svg=el.querySelector("svg"),st=getComputedStyle(el);return i<2?getComputedStyle(svg).visibility==="visible":st.backgroundImage.includes("%23286c58")||st.backgroundImage.includes("286c58")});
+   const rectangular=canvases.every(cv=>{const ctx=cv.getContext("2d"),alpha=(x,y)=>ctx.getImageData(x,y,1,1).data[3];return cv.height===411&&alpha(2,200)<15&&alpha(550,70)>245&&alpha(590,400)>245&&alpha(220,70)>245&&alpha(400,6)<80});
    const style=cards.map(c=>getComputedStyle(c).backgroundImage);
    let atlasOK=true;
    if(t==="pokemon"){
@@ -881,11 +883,11 @@ async function checkThemes(width,height){
    }
    const positions=cards.map(c=>{const el=c.querySelector(".sarch-v214-scene"),r=el.getBoundingClientRect();return {width:r.width,height:r.height,display:getComputedStyle(el).display}});
    const visible=positions.every(p=>p.width>120&&p.height>100&&p.display!=="none");
-   return {count,noDuplicate,layerOK,nonEmpty,atlasOK,actors:actors.length,
+   return {count,noDuplicate,layerOK,nonEmpty,atlasOK,iconsOK,rectangular,actors:actors.length,
     actorOK,expectedActors,visible,uniform:style.every(x=>x===style[0]&&x.includes("gradient")),positions};
   },theme);
   report("home-"+width,theme+" single-scene artwork and card layout",
-   outcome.count&&outcome.noDuplicate&&outcome.layerOK&&outcome.nonEmpty&&outcome.atlasOK&&
+   outcome.count&&outcome.noDuplicate&&outcome.layerOK&&outcome.nonEmpty&&outcome.atlasOK&&outcome.iconsOK&&outcome.rectangular&&
    outcome.actors===outcome.expectedActors&&outcome.actorOK&&outcome.visible&&outcome.uniform,
    JSON.stringify(outcome));
   await page.screenshot({path:folder+"/theme-"+theme+"-"+width+".png"});

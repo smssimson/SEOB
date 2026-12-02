@@ -622,8 +622,60 @@ async function paintPokemonCard(c,source,index){
  c.fillStyle=fade;c.fillRect(0,0,600,360);
  c.restore();
 }
+// v250: preserve complete rectangular Shinchan artwork; remove the old baked-in UI
+// marks from the three legacy scene originals, then feather exactly like the tilt card.
+const SHINCHAN_HOME_SCENES=["sarch-v202-shin-scene-0.webp","sarch-v202-shin-scene-1.webp","sarch-v202-shin-scene-2.webp","sarch-shinchan-tilt-survey.jpg"];
+function cleanShinchanSource(img,i){
+ const src=document.createElement("canvas");src.width=img.naturalWidth;src.height=img.naturalHeight;
+ const g=src.getContext("2d");g.drawImage(img,0,0);
+ // The original crops contain a small card label at the far left and an arrow
+ // at the upper-right. Blend nearby background rows into just those areas.
+ const w=src.width,h=src.height;
+ const pixels=g.getImageData(0,0,w,h),base=new Uint8ClampedArray(pixels.data);
+ const regions=[[0,[103,96,96][i],[68,78,76][i],[35,31,31][i]],[w-68,0,68,23]];
+ for(const [x0,y0,rw,rh] of regions){
+  const y1=Math.min(h-1,y0+rh),x1=Math.min(w,x0+rw);
+  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+   const mixX=x0===0?Math.min(1,(x1-x)/8):Math.min(1,(x-x0+1)/8);
+   const mixY=y0===0?Math.min(1,(y1-y)/5):Math.min(1,(y-y0+1)/5,(y1-y)/5);
+   const weight=mixX*mixY;
+   const a=Math.max(0,y0-1),b=Math.min(h-1,y1+1),t=(y-y0+1)/(rh+1);
+   const below=Math.min(h-1,y1+(y1-y));
+   const k=(y*w+x)*4;
+   for(let ch=0;ch<3;ch++){
+    const replacement=y0===0?base[(below*w+x)*4+ch]:base[(a*w+x)*4+ch]*(1-t)+base[(b*w+x)*4+ch]*t;
+    pixels.data[k+ch]=Math.round(base[k+ch]*(1-weight)+replacement*weight);
+   }
+  }
+ }
+ g.putImageData(pixels,0,0);return src;
+}
+async function paintShinchanHomeCard(c,canvas,i){
+ const img=await load(SHINCHAN_HOME_SCENES[i]);
+ // Match tilt proportions; fit the other scenes without cropping characters or equipment.
+ canvas.height=411;
+ if(i===3)c.drawImage(img,0,0,canvas.width,canvas.height);
+ else{
+  const src=cleanShinchanSource(img,i);
+  const h=Math.round(canvas.width*src.height/src.width),top=canvas.height-h;
+  if(top>0){
+   c.save();c.translate(0,top);c.scale(1,-1);
+   c.drawImage(src,0,0,src.width,Math.ceil(top*src.width/canvas.width),0,0,canvas.width,top);
+   c.restore();
+  }
+  c.drawImage(src,0,Math.max(0,top),canvas.width,Math.min(h,canvas.height));
+ }
+ c.save();c.globalCompositeOperation="destination-in";
+ const leftFade=c.createLinearGradient(0,0,canvas.width*.29,0);
+ leftFade.addColorStop(0,"transparent");leftFade.addColorStop(.23,"rgba(0,0,0,.13)");
+ leftFade.addColorStop(.72,"rgba(0,0,0,.87)");leftFade.addColorStop(1,"black");
+ c.fillStyle=leftFade;c.fillRect(0,0,canvas.width,canvas.height);
+ const skyFade=c.createLinearGradient(0,0,0,canvas.height*.12);
+ skyFade.addColorStop(0,"transparent");skyFade.addColorStop(1,"black");
+ c.fillStyle=skyFade;c.fillRect(0,0,canvas.width,canvas.height);c.restore();
+}
 async function cardArt(card,theme,i,source){
- if(card.dataset.sarchSceneVersion===theme+"-225"&&card.querySelector(".sarch-v214-scene")){
+ if(card.dataset.sarchSceneVersion===theme+"-250"&&card.querySelector(".sarch-v214-scene")){
   card.querySelectorAll(".sarch-theme-card-character,.sarch-v206-scene").forEach(el=>el.remove());
   return;
  }
@@ -632,32 +684,12 @@ async function cardArt(card,theme,i,source){
  wrap.dataset.theme=theme;
  const canvas=document.createElement("canvas");canvas.width=600;canvas.height=360;canvas.className="sarch-v214-canvas";
  const c=canvas.getContext("2d",{alpha:true});
- if(theme==="shinchan"&&i===3){
-  const illustration=await load("sarch-shinchan-tilt-survey.jpg");
-  canvas.height=Math.round(canvas.width*illustration.naturalHeight/illustration.naturalWidth);
-  c.drawImage(illustration,0,0,canvas.width,canvas.height);
-  // Feather in image coordinates so the fade follows the artwork at every card size.
-  c.save();
-  c.globalCompositeOperation="destination-in";
-  const leftFade=c.createLinearGradient(0,0,canvas.width*.29,0);
-  leftFade.addColorStop(0,"transparent");
-  leftFade.addColorStop(.23,"rgba(0,0,0,.13)");
-  leftFade.addColorStop(.72,"rgba(0,0,0,.87)");
-  leftFade.addColorStop(1,"black");
-  c.fillStyle=leftFade;
-  c.fillRect(0,0,canvas.width,canvas.height);
-  const skyFade=c.createLinearGradient(0,0,0,canvas.height*.12);
-  skyFade.addColorStop(0,"transparent");
-  skyFade.addColorStop(1,"black");
-  c.fillStyle=skyFade;
-  c.fillRect(0,0,canvas.width,canvas.height);
-  c.restore();
- }else if(theme==="shinchan")redrawTile(c,source,i);
+ if(theme==="shinchan")await paintShinchanHomeCard(c,canvas,i);
  else await paintWorkingScene(c,theme,i,source);
  if(document.body.dataset.theme!==theme||wrap.dataset.theme!==theme||!wrap.isConnected)return;
  wrap.replaceChildren(canvas);
  if(WORK_NAMES[theme])wrap.title=WORK_NAMES[theme][i];
- card.dataset.sarchSceneVersion=theme+"-225";card.classList.add("sarch-v214-ready");
+ card.dataset.sarchSceneVersion=theme+"-250";card.classList.add("sarch-v214-ready");
  card.querySelectorAll(".sarch-theme-card-character,.sarch-v206-scene,.sarch-v211-scene").forEach(n=>n.remove());
 }
 const BUTTON_GLYPHS={
