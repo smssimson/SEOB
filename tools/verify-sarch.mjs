@@ -491,3 +491,9 @@ ok(canonicalWriter.includes("const criteria=exactCriteria(floor)")&&canonicalWri
 ok(canonicalWriter.includes('합계 불일치')&&canonicalWriter.includes('info.totalsRows'),'reopened workbook validates cached totals before download');
 
 ok(read('survey/index.html').includes("flag:'customLength',unit:'m'")&&report.includes('length:formatted(length,true)'),'all defect lengths use metres without storage migration');
+
+// v257 interior photo order is a stable export-only view shared by both writers.
+const front257=read('survey/index.html');
+ok(front257.includes('inside=sm257InteriorExport();')&&front257.includes('const inside=sm257InteriorExport();')&&front257.includes('src:inside[i+6].image'),'both album exports share sorted photo and caption pairs');
+const rank257=new Function(front257.slice(front257.indexOf('function sm257InteriorFloorRank('),front257.indexOf('function sm257InteriorExport('))+';return sm257InteriorFloorRank')();
+ok(rank257('옥탑층')>rank257('옥상')&&rank257('옥상')>rank257('지상10층')&&rank257('지상10층')>rank257('지상1층')&&rank257('지상1층')>rank257('지하2층')&&rank257('지하2층')>rank257('지하10층')&&rank257('미분류')===-Infinity,'top-to-bottom numeric floor order including roof and unknown');

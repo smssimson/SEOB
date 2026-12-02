@@ -1473,7 +1473,7 @@ $('repairCsv').onclick=async()=>{
  finally{button.disabled=false}
 };
 
-document.getElementById('smSurveyQualityButton').onclick=()=>{const ds=state?.defects||[],empty=ds.filter(d=>!Array.isArray(d.photos)||!d.photos.length).length;document.getElementById('smSurveyQualityResult').textContent=`현재 도면 ${state?.pages?.length||0}개 · 결함 ${ds.length}건 · 사진 미첨부 ${empty}건`};async function init(){try{db=await dbOpen();let all=await getSites();if(!all.length){let old=localStorage.getItem('inspection-v1');if(old){try{let o=JSON.parse(old);if(Array.isArray(o.defects)){siteId=uid();state=o;normalizeState();await saveNow()}}catch(e){console.warn(e)}}if(!siteId){siteId=uid();state=blankState();await saveNow()}all=await getSites()}let first=all.sort((a,b)=>b.updated-a.updated)[0];siteId=first.id;state=first.data;normalizeState();$('projectName').value=state.project||'';$('drawingName').value=state.drawingName||'';await syncSiteList();refreshPages();loadImage(state.pages[state.activePage]?.image||null);refresh();renderFrontPhotoWorkspace();$('status').textContent=''}catch(e){console.error(e);window.SMETRICSafety?.failed(e);$('status').textContent='';alert('브라우저 저장소를 사용할 수 없습니다. 일반 Safari/Chrome에서 실행해 주세요.')}window.addEventListener('resize',resize);resize();refreshPages();refresh();updateUndo()}init();if("serviceWorker" in navigator && location.protocol.startsWith("http")){navigator.serviceWorker.register("./sw.js?v=256",{scope:"./"}).catch(console.warn)}
+document.getElementById('smSurveyQualityButton').onclick=()=>{const ds=state?.defects||[],empty=ds.filter(d=>!Array.isArray(d.photos)||!d.photos.length).length;document.getElementById('smSurveyQualityResult').textContent=`현재 도면 ${state?.pages?.length||0}개 · 결함 ${ds.length}건 · 사진 미첨부 ${empty}건`};async function init(){try{db=await dbOpen();let all=await getSites();if(!all.length){let old=localStorage.getItem('inspection-v1');if(old){try{let o=JSON.parse(old);if(Array.isArray(o.defects)){siteId=uid();state=o;normalizeState();await saveNow()}}catch(e){console.warn(e)}}if(!siteId){siteId=uid();state=blankState();await saveNow()}all=await getSites()}let first=all.sort((a,b)=>b.updated-a.updated)[0];siteId=first.id;state=first.data;normalizeState();$('projectName').value=state.project||'';$('drawingName').value=state.drawingName||'';await syncSiteList();refreshPages();loadImage(state.pages[state.activePage]?.image||null);refresh();renderFrontPhotoWorkspace();$('status').textContent=''}catch(e){console.error(e);window.SMETRICSafety?.failed(e);$('status').textContent='';alert('브라우저 저장소를 사용할 수 없습니다. 일반 Safari/Chrome에서 실행해 주세요.')}window.addEventListener('resize',resize);resize();refreshPages();refresh();updateUndo()}init();if("serviceWorker" in navigator && location.protocol.startsWith("http")){navigator.serviceWorker.register("./sw.js?v=257",{scope:"./"}).catch(console.warn)}
 
 /* 현장 스케치: 편집 원본(획 데이터)과 결함 표시용 이미지 분리 */
 const SKW=1600,SKH=1100,skCanvas=$('sketchCanvas'),skCtx=skCanvas.getContext('2d');
@@ -1512,7 +1512,7 @@ function sketchButtonState(){let p=state.pages[state.activePage];$('editSketch')
 const oldRefreshPages=refreshPages;refreshPages=function(){oldRefreshPages();sketchButtonState()};
 
 // 외관조사 사진첩: 현장별 외부·내부 전경 및 결함 사진 자동 배치
-const FRONT_FLOORS=['지하3층','지하2층','지하1층',...Array.from({length:10},(_,i)=>'지상'+(i+1)+'층'),'옥탑층'];
+const FRONT_FLOORS=['옥탑층','옥상',...Array.from({length:10},(_,i)=>'지상'+(10-i)+'층'),...Array.from({length:10},(_,i)=>'지하'+(i+1)+'층')];
 const FRONT_DIRECTIONS=['정면 전경','좌측면 전경','배면 전경','우측면 전경'];
 const ALBUM_OUT=[...FRONT_DIRECTIONS,'외부 도로 전경','외부 도로 전경'];
 const ALBUM_IN=['지상층 복도 전경','지상층 계단실 전경','옥탑층 옥상 전경','옥탑층 기계실 전경','지하층 전경','기타 내부 전경','지하층 복도 전경','지하층 계단실 전경','지하주차장 전경','지상층 실내 전경','옥탑층 내부 전경','기타 내부 전경 (추가)'];
@@ -1521,7 +1521,7 @@ function albumSlot(kind,i){const a=state.albumPhotos[kind]||[],slot=a[i]||{label
 function frontFloorSpace(slot){
  // Parse saved captions only for initial UI. Never rewrite legacy labels until edited.
  if(typeof slot.floor==='string'||typeof slot.space==='string')return {floor:slot.floor||'',space:slot.space||''};
- const label=String(slot.label||'').trim(),m=label.match(/^(지하\s*\d+\s*층|지상\s*\d+\s*층|옥탑층|지상층|지하층|옥상층|\d+\s*층)\s*/);
+ const label=String(slot.label||'').trim(),m=label.match(/^(지하\s*\d+\s*층|지상\s*\d+\s*층|옥탑(?:층)?|지상층|지하층|옥상(?:층)?|\d+\s*층)\s*/);
  const floor=m?m[0].trim().replace(/\s+/g,''):'',space=(m?label.slice(m[0].length):label).replace(/\s*전경(?:\s*\(추가\))?\s*$/,'').trim();
  return {floor:/^\d+층$/.test(floor)?'지상'+floor:floor,space};
 }
@@ -1630,12 +1630,31 @@ function albumEditor(kind){const root=$(kind==='outside'?'albumOutside':'albumIn
 
 $('albumClose').onclick=()=>$('albumModal').style.display='none';
 function albumFloor(name){name=String(name||'').replace(/\s/g,'');let m=name.match(/(?:지하|B)(\d+)/i);if(m)return -Number(m[1]);m=name.match(/(?:지상|지상층|)(\d+)층/);if(m)return Number(m[1]);if(/옥탑|옥상|ROOF/i.test(name))return 1000;return 500}
+// v257: sort only an export snapshot; never reorder the saved 12 photo slots.
+function sm257InteriorFloorRank(value){
+ const name=String(value||'').trim().replace(/\s+/g,'');
+ if(/^옥탑(?:층)?$/.test(name))return 2000000;
+ if(/^(?:옥상(?:층)?|ROOF|RF)$/i.test(name))return 1000000;
+ let m=name.match(/^(?:지하|B)(\d+)(?:층|F)?$/i);
+ if(m)return -Number(m[1]);
+ m=name.match(/^(?:지상)?(\d+)(?:층|F)$/i);
+ if(m)return Number(m[1]);
+ return -Infinity;
+}
+function sm257InteriorExport(){
+ const entries=ALBUM_IN.map((_,i)=>({slot:albumSlot('inside',i),i})).filter(x=>!!x.slot.image);
+ const rank=x=>sm257InteriorFloorRank(frontFloorSpace(x.slot).floor);
+ entries.sort((a,b)=>{const ar=rank(a),br=rank(b);return ar===br?a.i-b.i:ar>br?-1:1});
+ const result=entries.map(x=>({...x.slot}));
+ while(result.length<ALBUM_IN.length)result.push({label:'-',image:''});
+ return result;
+}
 function albumTypeName(t){return sm81TypeName(t||'미지정').replace(/^구조체\s*/,'').replace(/^비구조체\s*/,'')}
 function albumSpec(d){return defectSpecText(d)}
 function albumCard(src,number,caption){return `<div class="photoCard"><div class="photoImg">${src?`<img src="${src}" alt="사진 ${number}">`:''}</div><div class="photoFoot"><div class="photoNum">사진${number}</div><div class="photoDesc">${escapeHtml(caption||'')}</div></div></div>`}
 function albumPage(title,cards,first=false){return `<section class="albumPage"><h2>${escapeHtml(title)}</h2><div class="photoGrid">${cards.join('')}</div></section>`}
 $('albumPrint').onclick=()=>{
- normalizeState();let outside=ALBUM_OUT.map((x,i)=>albumSlot('outside',i)),inside=ALBUM_IN.map((x,i)=>albumSlot('inside',i));
+ normalizeState();let outside=ALBUM_OUT.map((x,i)=>albumSlot('outside',i)),inside=sm257InteriorExport();
  let defects=sm69OrderedDefects().map((d,i)=>({d,order:i,page:state.pages[d.pageId]?.name||''})).filter(x=>(x.d.photos||[]).length);
  let cards=[],n=0;for(const {d,page} of defects){for(const src of d.photos){n++;let desc=[page,d.location||'',(d.types||[]).map(albumTypeName).join(' 및 '),albumSpec(d)].filter(Boolean).join(' ');cards.push(albumCard(src,n,desc))}}
  const insidePages=[albumPage('시설물의 부위별 사진',inside.slice(0,6).map((v,i)=>albumCard(v.image,i+1,v.label)))];
@@ -1649,6 +1668,7 @@ $('albumPrint').onclick=()=>{
 // 사용자 제공 HWPX 원본 틀의 표/쪽 배치를 유지하여 편집 가능한 한글 파일 생성
 async function exportAlbumHwpx(){
  normalizeState();
+ const inside=sm257InteriorExport();
  if(typeof JSZip==='undefined'){alert('HWPX 압축 모듈을 불러오지 못했습니다. 웹앱을 다시 열어주세요.');return}
  const defects=sm69OrderedDefects().map((d,i)=>({d,order:i,page:state.pages[d.pageId]?.name||''})).filter(x=>(x.d.photos||[]).length);
  const entries=[];
@@ -1706,10 +1726,10 @@ async function exportAlbumHwpx(){
   const ps=[...indoorTable.getElementsByTagNameNS(hpNS,'p')];
   insideDefaults.forEach((old,i)=>{
    const target=ps.find(p=>pText(p)===old);
-   if(target)setPara(target,albumSlot('inside',i).label||ALBUM_IN[i]);
+   if(target)setPara(target,inside[i].label||'-');
   });
  }
- const needsExtraInterior=ALBUM_IN.slice(6).some((_,i)=>!!albumSlot('inside',i+6).image);
+ const needsExtraInterior=inside.slice(6).some(v=>!!v.image);
  if(needsExtraInterior){
   if(!indoorTable)throw Error('내부 전경 원본 표를 찾지 못했습니다. 기존 1~6번 사진은 유지되며 추가 사진은 JSON에 저장되어 있습니다.');
   let tablePara=indoorTable;
@@ -1728,10 +1748,10 @@ async function exportAlbumHwpx(){
   // Preserve the six original slots while supplying individually named images 7–12.
   const extraPs=[...extraTable.getElementsByTagNameNS(hpNS,'p')];
   const originalCaptionNodes=insideDefaults.map(old=>extraPs.find(p=>pText(p)===old));
-  originalCaptionNodes.forEach((target,i)=>{if(target)setPara(target,albumSlot('inside',i+6).label||ALBUM_IN[i+6])});
+  originalCaptionNodes.forEach((target,i)=>{if(target)setPara(target,inside[i+6].label||'-')});
   // The inherited layout stays editable; a break places the copied table on a separate page.
   tablePara.parentNode.insertBefore(extraPara,tablePara.nextSibling);
-  extraPics.forEach((pic,i)=>extraInteriorImages.push({pic,src:albumSlot('inside',i+6).image||null}));
+  extraPics.forEach((pic,i)=>extraInteriorImages.push({pic,src:inside[i+6].image||null}));
  }
  // 원본 양식의 셀 단위로 사진번호와 설명을 찾아 수정합니다.
  // 기존의 '다음 문단' 추정 방식은 서로 다른 셀을 잘못 수정할 수 있습니다.
@@ -1797,7 +1817,7 @@ async function exportAlbumHwpx(){
        !pText(section.lastElementChild))section.removeChild(section.lastElementChild);
  // 표의 병합 셀에 중복 기록된 기존 설명도 공백으로 교체
  const oldCaptions=['바닥 균열','바닥 파손','외벽 균열','조적벽체 균열','조적벽체 도장열화'];
- const out=ALBUM_OUT.map((_,i)=>albumSlot('outside',i));const inside=ALBUM_IN.map((_,i)=>albumSlot('inside',i));
+ const out=ALBUM_OUT.map((_,i)=>albumSlot('outside',i));
  const blankCanvas=document.createElement('canvas');blankCanvas.width=800;blankCanvas.height=600;const cx=blankCanvas.getContext('2d');cx.fillStyle='#ffffff';cx.fillRect(0,0,800,600);const blank=blankCanvas.toDataURL('image/jpeg',0.75);
  const emptyPhotoCanvas=document.createElement('canvas');emptyPhotoCanvas.width=800;emptyPhotoCanvas.height=600;const ex=emptyPhotoCanvas.getContext('2d');ex.fillStyle='#fff';ex.fillRect(0,0,800,600);ex.fillStyle='#555';ex.textAlign='center';ex.textBaseline='middle';ex.font='36px Dotum, sans-serif';ex.fillText('-',400,300);const emptyPhoto=emptyPhotoCanvas.toDataURL('image/jpeg',0.85);
  function asBase64(data){return (data||blank).split(',')[1]}
@@ -1875,7 +1895,7 @@ function init(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
-</script><script id="smetric-v57-survey-undo">(function(){function ready(){const field=document.querySelector('#smFieldGroup .sm-field-actions');const original=document.getElementById('undo');if(!field||!original)return;const proxy=document.createElement('button');proxy.type='button';proxy.className='sm57-undo';proxy.textContent='↶ 실행 취소';proxy.title='마지막 작업 되돌리기';proxy.onclick=()=>original.click();field.appendChild(proxy);const sync=()=>{proxy.disabled=original.disabled;proxy.title=original.title||'마지막 작업 되돌리기'};new MutationObserver(sync).observe(original,{attributes:true,attributeFilter:['disabled','title']});sync()}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready()})();</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=256',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();</script><style id="smetric-v66-update-style">
+</script><script id="smetric-v57-survey-undo">(function(){function ready(){const field=document.querySelector('#smFieldGroup .sm-field-actions');const original=document.getElementById('undo');if(!field||!original)return;const proxy=document.createElement('button');proxy.type='button';proxy.className='sm57-undo';proxy.textContent='↶ 실행 취소';proxy.title='마지막 작업 되돌리기';proxy.onclick=()=>original.click();field.appendChild(proxy);const sync=()=>{proxy.disabled=original.disabled;proxy.title=original.title||'마지막 작업 되돌리기'};new MutationObserver(sync).observe(original,{attributes:true,attributeFilter:['disabled','title']});sync()}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready()})();</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=257',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();</script><style id="smetric-v66-update-style">
 #smetric-v66-update{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(16px);z-index:2147483646;max-width:min(90vw,370px);padding:9px 14px;border-radius:11px;background:rgba(24,47,63,.91);color:#e9fff5;box-shadow:0 6px 24px rgba(0,0,0,.16);font:500 12px/1.5 system-ui,sans-serif;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s,transform .3s}
 #smetric-v66-update.visible{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
@@ -1949,7 +1969,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script defer src="../sarch-workspace-v142.js?v=161"></script>
 <link rel="stylesheet" href="../sarch-shell-v145.css?v=147">
 <script defer src="../sarch-shell-v145.js?v=145"></script>
-<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=256"><script defer src="../sarch-theme-v214.js?v=256"></script><link rel="stylesheet" href="../sarch-ink-v233.css"><script src="../sarch-ink-v233.js"></script><script>
+<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=257"><script defer src="../sarch-theme-v214.js?v=257"></script><link rel="stylesheet" href="../sarch-ink-v233.css"><script src="../sarch-ink-v233.js"></script><script>
 (function(){
 function launchSharedSurvey(edit){
  const page=state.pages[state.activePage];

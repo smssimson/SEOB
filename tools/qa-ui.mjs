@@ -321,11 +321,31 @@ async function check(mod,width,height){
           const testCanvas=document.createElement('canvas');
           testCanvas.width=30;testCanvas.height=20;
           const g=testCanvas.getContext('2d');g.fillStyle='#8acde0';g.fillRect(0,0,30,20);
-          state.albumPhotos.inside[6]={label:'지상2층 QA 추가 내부 전경',image:testCanvas.toDataURL('image/jpeg',.8)};
+          const floors=['지상1층','지상1층','지상1층','지하2층','지상1층','옥상','옥탑층','지상10층','지하10층','미분류'];
+          const colors=floors.map((_,i)=>[20+i*20,80,150]);
+          state.albumPhotos.inside=floors.map((floor,i)=>{
+            g.fillStyle='rgb('+colors[i].join(',')+')';g.fillRect(0,0,30,20);
+            return {floor,space:'QA '+(i+1),label:floor+' QA '+(i+1)+' 내부 전경',image:testCanvas.toDataURL('image/jpeg',.95)};
+          });
+          state.albumPhotos.inside.splice(9,0,{label:'옥탑층 미등록',image:''});
+          // Include a legacy caption without explicit floor metadata.
+          delete state.albumPhotos.inside[4].floor;delete state.albumPhotos.inside[4].space;
+          const before=JSON.stringify(state.albumPhotos);
+          const order=[6,5,7,0,1,2,4,3,8,9];
+          const expected=order.map(i=>floors[i]+' QA '+(i+1)+' 내부 전경');
+          const sorted=sm257InteriorExport();
+          result.sorted=sorted.slice(0,10).map(x=>x.label).join('|')===expected.join('|')&&sorted.slice(10).every(x=>!x.image);
+          result.sourceIntact=JSON.stringify(state.albumPhotos)===before;
+          const savedOpen=window.open;let html='';
+          try{window.open=()=>({document:{open(){},write(x){html+=x},close(){}}});document.getElementById('albumPrint').onclick();}
+          finally{window.open=savedOpen}
+          const printDoc=new DOMParser().parseFromString(html,'text/html');
+          const printCards=[...printDoc.querySelectorAll('.albumPage')].filter(e=>e.querySelector('h2')?.textContent.startsWith('시설물의 부위별 사진')).flatMap(e=>[...e.querySelectorAll('.photoCard')]);
+          result.printSorted=printCards.slice(0,10).every((card,i)=>card.querySelector('.photoDesc')?.textContent===expected[i]&&card.querySelector('img')?.getAttribute('src')===sorted[i].image)&&printCards.length===12;
           renderFrontPhotoWorkspace();
           result.slots=document.querySelectorAll('#frontInside .front-photo-card').length;
           result.photoCounter=document.querySelector('#frontInsideCount')?.textContent||'';
-          result.labelSaved=albumSlot('inside',6).label==='지상2층 QA 추가 내부 전경';
+          result.labelSaved=albumSlot('inside',6).label==='옥탑층 QA 7 내부 전경';
           let capture=null;
           window.download=(blob,name)=>{capture={blob,name}};
           window.alert=m=>alerts.push(String(m));
@@ -336,8 +356,20 @@ async function check(mod,width,height){
             const manifest=await zip.file('Contents/content.hpf').async('string');
             const xml=new DOMParser().parseFromString(section,'application/xml');
             const hpf=new DOMParser().parseFromString(manifest,'application/xml');
+            const ns='http://www.hancom.co.kr/hwpml/2011/paragraph';
+            const texts=[...xml.getElementsByTagNameNS(ns,'t')].map(x=>x.textContent);
+            const actual=texts.filter(t=>expected.includes(t));
+            const colorMatches=[];
+            for(let i=0;i<order.length;i++){
+              const file=zip.file('BinData/'+(i<6?'albumPhoto'+(i+4):'albumInteriorExtra'+(i+1))+'.jpg');
+              if(!file){colorMatches.push(false);continue;}
+              const bm=await createImageBitmap(new Blob([await file.async('uint8array')],{type:'image/jpeg'}));
+              g.drawImage(bm,0,0,30,20);bm.close();
+              const pix=g.getImageData(15,10,1,1).data;
+              colorMatches.push(colors[order[i]].every((v,k)=>Math.abs(v-pix[k])<9));
+            }
             result.hwpVerified=!!zip.file('BinData/albumInteriorExtra7.jpg')&&
-              section.includes('지상2층 QA 추가 내부 전경')&&
+              actual.join('|')===expected.join('|')&&colorMatches.every(Boolean)&&JSON.stringify(state.albumPhotos)===before&&
               manifest.includes('albumInteriorExtra7')&&
               !xml.querySelector('parsererror')&&!hpf.querySelector('parsererror');
             result.hwpSize=capture.blob.size;
@@ -352,8 +384,8 @@ async function check(mod,width,height){
         }
         return result;
       });
-      report(id,"12 interior slots, seventh picture retained and extra HWPX page generated",
-        internalPhotos.slots===12&&internalPhotos.labelSaved&&internalPhotos.photoCounter.includes('/ 12장')&&internalPhotos.hwpVerified,
+      report(id,"12 interior slots, top-down floor sorting and matched images in print/HWPX",
+        internalPhotos.slots===12&&internalPhotos.labelSaved&&internalPhotos.photoCounter.includes('/ 12장')&&internalPhotos.hwpVerified&&internalPhotos.sorted&&internalPhotos.sourceIntact&&internalPhotos.printSorted,
         JSON.stringify(internalPhotos).slice(0,500));
       await page.evaluate(()=>{
         window.__qaSurveyBeforeMerge=structuredClone(state);
@@ -887,7 +919,7 @@ async function checkThemes(width,height){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-256"&&
+    c.dataset.sarchSceneVersion===t+"-257"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{
