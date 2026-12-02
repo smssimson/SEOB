@@ -106,19 +106,19 @@ function dimensions(d){
  }
  return {
   width:formatted(width,!crack),
-  length:formatted(length,!crack),
+  length:formatted(length,true),
   count:explicitEA&&Number.isInteger(count)&&count>=1?String(count):'-',
   crack:crack
  };
 }
 function remedy(d){var t=(d.types||[]).join(" ");return /누수|백태/.test(t)?"수분 유입 원인 확인 및 방수·배수상태 점검 후 보수 검토":/균열/.test(t)?"진행 여부 주기적 관찰 및 필요 시 보수 검토":/철근노출|박락|파손/.test(t)?"손상 범위 확인 후 단면복구·재발방지 검토":"유지관리계획에 따른 주의관찰 및 보수 검토"}
-var header=["번호","층/도면","부재(부위)","결함 종류","폭(mm)/\n가로(m)","길이(mm)/\n세로(m)","개수","손상원인추정","조치 필요사항"];
+var header=["번호","층/도면","부재(부위)","결함 종류","폭(mm)/\n가로(m)","길이(m)/\n세로(m)","개수","손상원인추정","조치 필요사항"];
 function sheetXml(state,key,items){
  var rows=[],merge=["A1:I1","A2:I2"];
  function cell(value,r,i,style){return '<c r="'+String.fromCharCode(65+i)+r+'" s="'+style+'" t="inlineStr"><is><t xml:space="preserve">'+xml(value)+'</t></is></c>'}
  function row(n,values,style,height){rows.push('<row r="'+n+'" ht="'+height+'" customHeight="1">'+values.map((v,i)=>cell(v,n,i,style)).join("")+"</row>")}
  row(1,["결함 현황표"],1,42);
- row(2,[(txt(state.project)||"현장")+" | "+key+" | 결함 "+new Set(items.map(it=>it.d)).size+"건 · 사진 "+items.filter(it=>it.hasPhoto).length+"장 · 미촬영 "+items.filter(it=>!it.hasPhoto).length+"건 · 일반 균열: 폭·길이 mm / 기타 및 혼합 결함: 가로·세로 m"],2,30);
+ row(2,[(txt(state.project)||"현장")+" | "+key+" | 결함 "+new Set(items.map(it=>it.d)).size+"건 · 사진 "+items.filter(it=>it.hasPhoto).length+"장 · 미촬영 "+items.filter(it=>!it.hasPhoto).length+"건 · 일반 균열폭 mm / 기타 폭 및 모든 길이 m"],2,30);
  row(3,header,2,34);
  if(!items.length)row(4,["-","-","-","등록된 결함 없음","-","-","-","-","-"],3,40);
  items.forEach((it,i)=>{var d=it.reportDefect||it.d,cause=it.cause;

@@ -87,7 +87,7 @@ ok(!shared.includes('fetch(')&&!shared.includes('XMLHttpRequest'),'sharing does 
 const report=read('sarch-defect-status-v157.js');
 scriptSyntax(report,'sarch-defect-status-v157.js');
 ok(report.includes('SARCHDefectStatusV157')&&report.includes('workbook.xml'),'per-building XLSX report generator');
-ok(report.includes('"폭(mm)/\\n가로(m)","길이(mm)/\\n세로(m)","개수","손상원인추정","조치 필요사항"]')&&!report.includes('"손상원인추정","사진"'),'nine-column XLSX separates width, length and EA without a photo column');
+ok(report.includes('"폭(mm)/\\n가로(m)","길이(m)/\\n세로(m)","개수","손상원인추정","조치 필요사항"]')&&!report.includes('"손상원인추정","사진"'),'nine-column XLSX separates width, length and EA without a photo column');
 ok(report.includes('row(3,header,2,34)')&&!report.includes('row(3,["※ 손상원인추정')&&!report.includes('[일반적 추정]'),'header on row 3, no disclaimer/uncertainty suffix');
 ok(report.includes('row(i+4,[')&&report.includes('A1:I1')&&report.includes('A2:I2'),'data on row 4, title merges span nine columns');
 ok(read("survey/index.html").includes("sm192RenderMarks(ctx,currentDefects(),img,showDefectLabels)")&&read("survey/index.html").includes("g.strokeStyle=annotationColor(d)"),'structural and nonstructural crack color matches defect category on canvas and PNG');
@@ -178,16 +178,16 @@ ok(surveyV155.includes("normalized.match(")&&surveyV155.includes("if(!m)return n
 ok(report.includes('var direct=txt(d.manualSpec)')&&report.includes('explicitEA=d.countEAExplicit===true'),'default 1EA is treated as not supplied unless explicitly selected');
 const dimTests=[
  [{types:['콘크리트 손상(박리·박락·파손)'],width:100,length:200,count:1},['0.1','0.2','-']],
- [{types:['균열'],width:0.1,length:1000,count:9},['0.1','1000','9']],
- [{types:['구조체 균열'],manualSpec:'0.15X2000X3EA'},['0.15','2000','3']],
+ [{types:['균열'],width:0.1,length:1000,count:9},['0.1','1.0','9']],
+ [{types:['구조체 균열'],manualSpec:'0.15X2000X3EA'},['0.15','2.0','3']],
  [{types:['마감재 박락'],width:500,length:2000,count:1},['0.5','2.0','-']],
  [{types:['마감재 박락'],width:1000,length:2000,count:1,countEAExplicit:true},['1.0','2.0','1']],
  [{types:['마감재 박락','균열'],width:0.2,length:4000,count:1},['0.0002','4.0','-']],
  [{types:['구조체 균열','마감재 박락'],width:500,length:4000,count:1},['0.5','4.0','-']],
  [{types:['구조체 망상균열'],width:100,length:500,count:1},['0.1','0.5','-']],
  [{types:['비구조체 이질재 균열'],width:200,length:1000,count:1},['0.2','1.0','-']],
- [{types:['비구조체 균열'],width:0.3,length:250,count:1},['0.3','250','-']],
- [{types:['균열'],width:'.15',length:1000,count:1},['0.15','1000','-']],
+ [{types:['비구조체 균열'],width:0.3,length:250,count:1},['0.3','0.25','-']],
+ [{types:['균열'],width:'.15',length:1000,count:1},['0.15','1.0','-']],
  [{types:['철근노출'],manualSpec:'3EA'},['-','-','3']]
 ];
 for(const [input,expected] of dimTests){
@@ -196,7 +196,7 @@ for(const [input,expected] of dimTests){
  ok(JSON.stringify(input)===original,'XLSX conversion leaves original defect untouched');
 }
 ok(!surveyV155.includes('id="frontPhotoJump"')&&surveyV155.includes('grid-column:auto;order:0;scroll-margin-top'),'photo workspace no longer occupies a full-width top grid row');
-ok(surveyV155.indexOf('id="board"')<surveyV155.indexOf('id="projectName"')&&surveyV155.indexOf('id="projectName"')<surveyV155.indexOf('id="frontPhotoWorkspace"'),'site and drawing name fields come directly before front photo workspace in left panel');
+ok(surveyV155.includes('<input type="hidden" id="projectName"><input type="hidden" id="drawingName">')&&surveyV155.indexOf('id="board"')<surveyV155.indexOf('id="frontPhotoWorkspace"'),'duplicate fields removed from visible UI; compatibility inputs retained');
 ok(surveyV155.includes('id="sm163MergeToggle"')&&surveyV155.includes('id="sm163MergeRemove"'),'visual group and per-defect release buttons');
 ok(surveyV155.includes('sm163Chosen.add(d.id)')&&surveyV155.includes('function sm163Finish()'),'multi-selection and second-click grouping');
 ok(surveyV155.includes('mismatchedType')&&surveyV155.includes('mismatchedSize')&&surveyV155.includes('if(!confirm('),'different kinds and sizes receive double confirmation');
@@ -214,9 +214,9 @@ const measuredFn=new Function('isCrackDefect','function measuredQty(d){'+measure
 ok(Math.abs(measuredFn({manualSpec:'300X300X2EA'})-0.18)<0.000001,'manual dimensions calculate quantity when unambiguous');
 ok(measuredFn({manualSpec:'2EA',width:300,length:300})===null,'EA-only manual input does not accidentally use stale preset dimensions');
 
-ok(read('survey/sw.js').includes('sarch-defect-status-v157.js?v=254')&&rootSWCacheCheck(),'photo-ordered nine-column XLSX cache updated');
+ok(read('survey/sw.js').includes('sarch-defect-status-v157.js?v=256')&&rootSWCacheCheck(),'photo-ordered nine-column XLSX cache updated');
 ok(read('survey/sw.js').includes("sarch-share-inbox-v1")&&read('survey/sw.js').includes("req.formData()"),'independently installed survey app stages received files safely');
-function rootSWCacheCheck(){return read('seob-sw.js').includes('sarch-defect-status-v157.js?v=254')}
+function rootSWCacheCheck(){return read('seob-sw.js').includes('sarch-defect-status-v157.js?v=256')}
 const rootManifest=JSON.parse(read('manifest.webmanifest'));
 ok(rootManifest.share_target?.action==='/SEOB/share-target','installed app accepts Android file shares');
 ok(rootManifest.share_target?.params?.files?.[0]?.accept?.includes('.json'),'JSON extension registered for share target');
@@ -489,3 +489,5 @@ ok(!read('survey/index.html').includes('id="sm185CostBuild"'),'unnecessary cost 
 ok(canonicalWriter.includes("totalRow('A','BCDE'.split(''),11,r)")&&canonicalWriter.includes("totalRow('G','HIJK'.split(''),11,dr)")&&canonicalWriter.includes("totalRow('A','BCDE'.split(''),methodFirst,r)"),'floor damage and method totals added');
 ok(canonicalWriter.includes("const criteria=exactCriteria(floor)")&&canonicalWriter.includes("const criterion=exactCriteria(method)"),'all rollups match literal keys, including wildcard characters');
 ok(canonicalWriter.includes('합계 불일치')&&canonicalWriter.includes('info.totalsRows'),'reopened workbook validates cached totals before download');
+
+ok(read('survey/index.html').includes("flag:'customLength',unit:'m'")&&report.includes('length:formatted(length,true)'),'all defect lengths use metres without storage migration');
