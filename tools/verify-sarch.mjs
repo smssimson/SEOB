@@ -231,6 +231,11 @@ ok(rootSW.includes('sarch-transfer-v156.js')&&rootSW.includes('sarch-defect-stat
 ok(rootSW.includes('sarch-share-inbox-v1')&&rootSW.includes('req.formData()'),'service worker intercepts shared project file');
 ok(rootSW.includes('"./receive.html"'),'received file confirmation precached offline');
 scriptSyntax(rootSW,'seob-sw.js');
+ok(rootSW.includes("fetch(req,{cache:'no-cache'})"),'online navigation revalidated before offline fallback');
+for(const m of ['survey','drawing','schmidt','tilt']){const s=read(m+'/sw.js');ok(s.includes("SMETRIC_OFFLINE_STATUS")&&s.includes("version:'v"+version.version+"'"),'module cache reports actual version: '+m);}
+const strengthHtml=read('schmidt/index.html');ok(strengthHtml.includes("hideRepeatedDesignStrength(files,summary,marks.length)")&&strengthHtml.includes("setLinkedFormula(summary,ref,'$O$2',24)")&&strengthHtml.includes("setAttribute('formatCode',';;;')"),'SH summary one visible design strength, numeric formulas retained');
+ok(read('tilt/index.html').includes('id="sarch-tilt-pajama-v252"')&&read('sarch-theme-v214.css').includes('v252: tilt-specific critical palette'),'tilt critical palette embedded and shared stylesheet updated');
+
 
 // v148 drawing: three tool tabs, conditional eraser controls, right-side export retained.
 const tiltHTML=read('tilt/index.html');

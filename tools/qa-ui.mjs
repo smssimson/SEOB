@@ -151,6 +151,8 @@ async function check(mod,width,height){
       report(id,"rectangle creates two wall contours",result.count===countBefore+1&&result.outline===1&&result.preview===0&&result.kind==="wall"&&result.closed&&result.thickness===200&&result.loops.length===2&&JSON.stringify(result.loops[0])!==JSON.stringify(result.loops[1]),JSON.stringify(result));
       const dims=await page.evaluate(()=>{const pi=paths.length-1;const p=paths[pi];for(const [i,n] of [[0,10000],[1,5000],[2,10000],[3,5000]]){selected={type:'edge',pi,i};document.getElementById('edgeLength').value=n;applyEdge()}return {lengths:p.pts.map((_,i)=>Math.round(segLen(p,i))),rectangle:axisRectangle(p),snap:snapInterior({x:99,y:22},{x:0,y:20},10,[[{x:100,y:0},{x:100,y:60}]])}});
       report(id,"rectangle measured opposite sides and 90-degree wall snap",dims.rectangle&&dims.lengths.join()==="10000,5000,10000,5000"&&dims.snap.x===100&&dims.snap.y===20,JSON.stringify(dims));
+      const dxf=await page.evaluate(async()=>{const saved={paths,members,doors,unitScale,download};let output=null;try{paths=[{kind:"wall",wallRole:"exterior",closed:true,wallAlign:"left",thickness:200,pts:[{x:0,y:0},{x:500,y:0},{x:500,y:250},{x:0,y:250}]}];members=[];doors=[];unitScale=20;download=(blob)=>{output=blob};exportDXF();const raw=await output.text(),a=raw.trim().split("\n"),xs=[],ys=[];for(let i=0;i+1<a.length;i+=2){if(a[i]==="10"||a[i]==="11")xs.push(Number(a[i+1]));if(a[i]==="20"||a[i]==="21")ys.push(Number(a[i+1]));}return {mm:raw.includes("$INSUNITS\n70\n4\n"),width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys),finite:[...xs,...ys].every(Number.isFinite)}}finally{paths=saved.paths;members=saved.members;doors=saved.doors;unitScale=saved.unitScale;download=saved.download}});
+      report(id,"CAD DXF actual millimetre dimensions",dxf.mm&&dxf.finite&&Math.abs(dxf.width-10000)<.01&&Math.abs(dxf.height-5000)<.01,JSON.stringify(dxf));
       await page.locator("#modeRect").click();
       await page.mouse.click(b.x+b.width*.4,b.y+b.height*.4);
       report(id,"rectangle tap does not create phantom box",await page.evaluate(()=>paths.length)===countBefore+1);
@@ -706,6 +708,11 @@ async function check(mod,width,height){
       await page.locator("#smFieldTab").click();
     }
   }
+
+  if(mod==="schmidt"&&width===1280){
+    const result=await page.evaluate(async()=>{const oldMarks=site.marks,oldDate=site.shCompletionDate,oldAlert=window.alert,oldURL=URL.createObjectURL,oldClick=HTMLAnchorElement.prototype.click;let output=null;try{site.shCompletionDate="2020-01-01";const pageId=site.pages[0]?.id;site.marks=[{type:"SH",member:"기둥",pageId,reboundMean:32,angle:0},{type:"SH",member:"보",pageId,reboundMean:35,angle:0}];window.alert=()=>{};URL.createObjectURL=function(blob){if(blob?.type?.includes("spreadsheetml"))output=blob;return oldURL.call(this,blob)};HTMLAnchorElement.prototype.click=function(){if(!this.download?.endsWith(".xlsx"))return oldClick.call(this)};document.getElementById("shExcel").click();for(let i=0;i<160&&!output;i++)await new Promise(r=>setTimeout(r,100));if(!output)return {error:"no XLSX generated"};const z=await JSZip.loadAsync(await output.arrayBuffer()),ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main",parse=s=>new DOMParser().parseFromString(s,"application/xml"),sheet=parse(await z.file("xl/worksheets/sheet4.xml").async("string")),styles=parse(await z.file("xl/styles.xml").async("string")),cells=[...sheet.getElementsByTagNameNS(ns,"c")],c2=cells.find(c=>c.getAttribute("r")==="O2"),c3=cells.find(c=>c.getAttribute("r")==="O3"),xfs=styles.getElementsByTagNameNS(ns,"cellXfs")[0],fmtOf=c=>xfs.children[Number(c.getAttribute("s")||0)].getAttribute("numFmtId"),fmt=[...styles.getElementsByTagNameNS(ns,"numFmt")].find(x=>x.getAttribute("numFmtId")===fmtOf(c3));return {first:c2.getElementsByTagNameNS(ns,"v")[0]?.textContent,second:c3.getElementsByTagNameNS(ns,"v")[0]?.textContent,formula:c3.getElementsByTagNameNS(ns,"f")[0]?.textContent,hidden:fmt?.getAttribute("formatCode"),different:fmtOf(c2)!==fmtOf(c3)}}catch(e){return {error:String(e)}}finally{site.marks=oldMarks;site.shCompletionDate=oldDate;window.alert=oldAlert;URL.createObjectURL=oldURL;HTMLAnchorElement.prototype.click=oldClick;}});
+    report(id,"SH XLSX one visible editable design strength, formula retained",result.first==="24"&&result.second==="24"&&result.formula==="$O$2"&&result.hidden===";;;"&&result.different,JSON.stringify(result));
+  }
   if(mod==="tilt"&&width===1280){
     const tiltc=page.locator("#canvas");
     await tiltc.scrollIntoViewIfNeeded();
@@ -848,7 +855,7 @@ async function checkThemes(width,height){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-251"&&
+    c.dataset.sarchSceneVersion===t+"-252"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{
@@ -904,7 +911,7 @@ async function checkThemes(width,height){
    const stable=before.length===after.length&&before.every((x,i)=>["x","y","w","h"].every(k=>Math.abs(x[k]-after[i][k])<=2));
    const overlay=await page.evaluate(()=>{const a=document.querySelector(".sarch-theme-header-character");return !!a&&a.parentElement.classList.contains("sm43-header-audit")||!!a&&["smSurveyQualityButton","smDrawingQualityButton","qualityCheck","audit"].includes(a.parentElement.id)});
    report(mod+"-"+width,theme+" header layout preserved",stable&&overlay,JSON.stringify({before,after,overlay}));
-   if(mod==="tilt"){const palette=await page.evaluate(()=>{const body=getComputedStyle(document.body),stage=getComputedStyle(document.querySelector(".stage-card")),panel=getComputedStyle(document.querySelector(".side"));return {body:body.backgroundColor,pattern:body.backgroundImage,stage:stage.backgroundColor,panel:panel.backgroundColor}});report(mod+"-"+width,theme+" mint pajama workspace",palette.body==="rgb(212, 237, 225)"&&palette.pattern.includes("174")&&palette.stage==="rgb(238, 249, 242)"&&palette.panel==="rgb(238, 249, 242)",JSON.stringify(palette).slice(0,300));}
+   if(mod==="tilt"&&theme==="shinchan"){const palette=await page.evaluate(()=>{const css=sel=>{const e=document.querySelector(sel);if(!e)return null;const s=getComputedStyle(e);return {bg:s.backgroundColor,ink:s.color,pattern:s.backgroundImage}};return {body:css("body"),header:css("header.smetric-app-header"),site:css(".smetric-sitebar"),floor:css("#sarchFloor135"),stage:css(".stage-card"),panel:css(".side"),picker:css("#sarchGlobalTheme")}});report(mod+"-"+width,theme+" mint pajama workspace including header site and floor",palette.body?.bg==="rgb(212, 237, 225)"&&palette.body.pattern.includes("174")&&palette.header?.bg==="rgb(186, 223, 206)"&&palette.site?.bg==="rgb(230, 245, 237)"&&palette.floor?.bg==="rgb(230, 245, 237)"&&palette.stage?.bg==="rgb(238, 249, 242)"&&palette.panel?.bg==="rgb(238, 249, 242)"&&palette.picker?.ink==="rgb(37, 72, 62)",JSON.stringify(palette).slice(0,700));await page.screenshot({path:folder+"/tilt-shinchan-"+width+".png"});}
    const camera=await page.evaluate(()=>{const c=document.querySelector("#cameraBtn.sarch-camera-tab-v145,#sm52FixedCamera.sarch-camera-tab-v145");return c?{bg:getComputedStyle(c).backgroundImage,w:c.getBoundingClientRect().width,h:c.getBoundingClientRect().height,disabled:c.disabled}:null});
    if(mod!=="drawing"||camera)report(mod+"-"+width,theme+" camera style",!!camera&&camera.bg.includes("data:image/svg+xml")&&camera.w>40&&camera.h>=30,JSON.stringify(camera));
   }
