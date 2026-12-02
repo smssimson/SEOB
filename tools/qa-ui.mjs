@@ -618,7 +618,7 @@ async function check(mod,width,height){
           const allNumbers=numberCells.join(',')===Array.from({length:41},(_,i)=>i+1).join(',');
           const c=detail.getRow(45).getCell(12).value;
           const totals={count:0,qty:0,cost:0,full:0},names=[];
-          for(let r=11;summary.getCell('G'+r).value;r++){
+          for(let r=11;summary.getCell('G'+r).value&&summary.getCell('G'+r).value!=='합계';r++){
             names.push(summary.getCell('G'+r).value);
             for(const [col,key] of [['H','count'],['I','qty'],['J','cost'],['K','full']])totals[key]+=summary.getCell(col+r).value.result;
           }
@@ -629,7 +629,15 @@ async function check(mod,width,height){
             totals.count===41&&Math.abs(totals.qty-quantity)<1e-8&&Math.abs(totals.cost-cost)<1e-8&&Math.abs(totals.full-cost*1.6)<1e-8&&
             summary.getCell('H11').numFmt==='0'&&summary.getCell('H11').value.formula.includes('COUNTIF(')&&summary.getCell('J11').value.formula.includes('SUMIF(');
 
+          const actualTotals=built.info.totalsRows.map(({row,columns})=>columns.map(col=>summary.getCell(col+row).value));
+          const expectedTotals=[41,quantity,cost,cost*1.6];
+          const consistent=actualTotals.length===3&&actualTotals.every(row=>row.every((v,i)=>typeof v.formula==='string'&&v.formula.startsWith('SUM(')&&Math.abs(v.result-expectedTotals[i])<1e-8));
+          const methodRow=built.info.totalsRows[2].row;
+          let methodHeader=0;for(let r=11;r<methodRow;r++)if(summary.getCell('A'+r).value==='적용공법')methodHeader=r;
+          const allMethodColumns=methodHeader>0&&summary.getCell('E'+methodHeader).value==='제경비 포함 참고액(천원)'&&summary.getCell('C'+methodHeader).value==='보수물량(㎡)';
+          const noBuildLabel=!document.getElementById('sm185CostBuild');
           Object.assign(result,{
+            consistent,allMethodColumns,noBuildLabel,actualTotals:actualTotals.map(row=>row.map(v=>v.result)),
             compact:summary.getCell('A1').alignment.horizontal==='center'&&summary.getColumn(11).width<=24&&detail.getColumn(12).width===44,
             damageSummary,damageNames:names,damageTotals:totals,
             sourceIntact:untouched===JSON.stringify(payload),
@@ -647,7 +655,7 @@ async function check(mod,width,height){
         return result;
       });
       report(id,"canonical ExcelJS workbook reopens 41 original rows with no missing detail sheet",
-        canonicalExcel.writer==='192'&&canonicalExcel.detailRows===45&&canonicalExcel.allNumbers&&canonicalExcel.damageSummary&&canonicalExcel.compact&&
+        canonicalExcel.writer==='255'&&canonicalExcel.detailRows===45&&canonicalExcel.allNumbers&&canonicalExcel.damageSummary&&canonicalExcel.compact&&canonicalExcel.consistent&&canonicalExcel.allMethodColumns&&canonicalExcel.noBuildLabel&&
         canonicalExcel.sourceIntact&&canonicalExcel.xmlParsed&&canonicalExcel.lastSourceSanitized&&
         canonicalExcel.detailRow45&&!canonicalExcel.zipBad&&canonicalExcel.size>5000,
         JSON.stringify(canonicalExcel).slice(0,750));
@@ -876,7 +884,7 @@ async function checkThemes(width,height){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-254"&&
+    c.dataset.sarchSceneVersion===t+"-255"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{

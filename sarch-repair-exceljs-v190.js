@@ -3,7 +3,7 @@
  * Keeps the previous ZIP builder in the repository for legacy reference only.
  */
 (function(root){'use strict';
- const VERSION='192';
+ const VERSION='255';
  const TEXT_LIMIT=32000;
  const safeText=v=>Array.from(String(v??'')).filter(ch=>{
   const p=ch.codePointAt(0);
@@ -128,13 +128,13 @@
   summary.mergeCells('A9:E9');put('A9','층/도면별 참고금액','head');
   ['층/도면','결함수','보수물량(㎡)','참고 소계(천원)','제경비 포함 참고액(천원)'].forEach((h,i)=>put('ABCDE'[i]+'10',h,'head'));
   const floors=[...new Set(data.map(d=>d.page))],methods=[...new Set(data.map(d=>d.method))];
-  const last=data.length+4;
+  const last=Math.max(5,data.length+4);
   let r=11;
   for(const floor of floors){
    const members=data.filter(d=>d.page===floor),estimated=members.filter(d=>numeric(d.qty)&&numeric(d.rate));
    const sum=estimated.reduce((a,d)=>a+d.qty*d.rate,0);
    const q=members.reduce((a,d)=>a+(numeric(d.qty)?d.qty:0),0);
-   const quoted=floor.replace(/"/g,'""'),criteria='"'+quoted+'"';
+   const criteria=exactCriteria(floor);
    const range="'층별_결함별'!$A$5:$A$"+last;
    put('A'+r,floor);
    put('B'+r,{formula:'COUNTIF('+range+','+criteria+')',result:members.length},'value');
@@ -143,6 +143,24 @@
    put('E'+r,{formula:'D'+r+'*(1+$D$7/100)',result:sum*(1+overhead/100)},'value');
    r++;
   }
+  // v255: identical totals for every partition of the same detailed records.
+  const overallQty=data.reduce((sum,d)=>sum+(numeric(d.qty)?d.qty:0),0);
+  const overallFull=subtotal*(1+overhead/100);
+  const totalValues=[data.length,overallQty,subtotal,overallFull];
+  const totalsRows=[];
+  function totalRow(labelCol,columns,first,end){
+   const label=put(labelCol+end,'합계','head');label.alignment={vertical:'middle',horizontal:'center'};
+   columns.forEach((col,i)=>{
+    let cached=0;for(let n=first;n<end;n++)cached+=Number(summary.getCell(col+n).value?.result)||0;
+    if(Math.abs(cached-totalValues[i])>Math.max(1e-8,Math.abs(totalValues[i])*1e-12))throw Error('개략공사비 집계 불일치');
+    const cell=put(col+end,{formula:end>first?'SUM('+col+first+':'+col+(end-1)+')':'0',result:cached},'value');
+    style(cell,{background:shade.navy,white:true,bold:true,number:true,align:'right'});
+    if(i===0)cell.numFmt='0';
+   });
+   summary.getRow(end).height=Math.max(28,summary.getRow(end).height||0);
+   totalsRows.push({row:end,columns:[...columns]});
+  }
+  const floorTotalRow=r;totalRow('A','BCDE'.split(''),11,r);
   // Two independent summary tables share row 9/10. The method table begins
   // beneath the taller one so a large number of damage types never overlaps it.
   summary.mergeCells('G9:K9');put('G9','결함별 참고금액','head');
@@ -174,19 +192,27 @@
    summary.getRow(dr).height=Math.max(summary.getRow(dr).height||21,27,Math.min(62,18+Math.ceil(name.length/16)*12));
    dr++;
   }
+  const damageTotalRow=dr;totalRow('G','HIJK'.split(''),11,dr);
   // The same integer format is applied to the floor counts.
   for(let i=11;i<r;i++)summary.getCell('B'+i).numFmt='0';
   ['B5','D5','F5'].forEach(ref=>summary.getCell(ref).numFmt='0');
-  r=Math.max(r,dr)+2;summary.mergeCells('A'+r+':E'+r);put('A'+r,'공법별 참고금액','head');r++;
-  put('A'+r,'적용공법','head');put('B'+r,'결함수','head');put('C'+r,'참고 소계(천원)','head');r++;
+  r=Math.max(floorTotalRow,damageTotalRow)+2;summary.mergeCells('A'+r+':E'+r);put('A'+r,'공법별 참고금액','head');r++;
+  ['적용공법','결함수','보수물량(㎡)','참고 소계(천원)','제경비 포함 참고액(천원)'].forEach((h,i)=>put('ABCDE'[i]+r,h,'head'));
+  summary.getRow(r).height=35;r++;
+  const methodFirst=r;
   for(const method of methods){
    const matched=data.filter(d=>d.method===method),sum=matched.filter(d=>numeric(d.qty)&&numeric(d.rate)).reduce((a,d)=>a+d.qty*d.rate,0);
-   const criterion='"'+method.replace(/"/g,'""')+'"';
+   const qty=matched.reduce((a,d)=>a+(numeric(d.qty)?d.qty:0),0);
+   const criterion=exactCriteria(method);
+   const range="'층별_결함별'!$E$5:$E$"+last;
    put('A'+r,method);
-   put('B'+r,{formula:"COUNTIF('층별_결함별'!$E$5:$E$"+last+','+criterion+')',result:matched.length},'value').numFmt='0';
-   put('C'+r,{formula:"SUMIF('층별_결함별'!$E$5:$E$"+last+','+criterion+",'층별_결함별'!$I$5:$I$"+last+')',result:sum},'value');
-   r++;
+   put('B'+r,{formula:'COUNTIF('+range+','+criterion+')',result:matched.length},'value').numFmt='0';
+   put('C'+r,{formula:'SUMIF('+range+','+criterion+','+qtyRange+')',result:qty},'value');
+   put('D'+r,{formula:'SUMIF('+range+','+criterion+','+costRange+')',result:sum},'value');
+   put('E'+r,{formula:'D'+r+'*(1+$D$7/100)',result:sum*(1+overhead/100)},'value');
+   summary.getRow(r).height=Math.max(27,Math.min(80,18+Math.ceil(method.length/16)*12));r++;
   }
+  totalRow('A','BCDE'.split(''),methodFirst,r);
   r+=2;
   for(const [key,value] of [
    ['공식 노임 출처','https://www.cak.or.kr/lay1/bbs/S1T41C42/A/14/list.do'],
@@ -194,7 +220,7 @@
    ['산정 유의사항','유사공법 자재비·장비비는 확정 단가가 아니며 현장 여건·VAT 별도 검토 필요']]){
    put('A'+r,key,'head');summary.mergeCells('B'+r+':L'+r);put('B'+r,value);summary.getRow(r).height=36;r++;
   }
-  return {workbook,info:{count:data.length,priced:priced.length,format:'ExcelJS 4.4.0',version:VERSION},data};
+  return {workbook,info:{count:data.length,priced:priced.length,format:'ExcelJS 4.4.0',version:VERSION,totalsRows,totalValues},data};
  }
  async function download(payload){
   const {workbook,info}=await build(payload);
@@ -208,8 +234,16 @@
    throw new Error('개략공사비 엑셀 검증 실패: 상세 시트 제목이 없습니다.');
   if((sheet.actualRowCount||0)!==4+info.count)
    throw new Error('개략공사비 엑셀 검증 실패: 상세 데이터 행 누락 '+(sheet.actualRowCount||0)+'/'+(4+info.count));
+  const rollup=verify.getWorksheet('개략공사비_요약');
+  for(const {row,columns} of info.totalsRows){
+   for(let i=0;i<columns.length;i++){
+    const v=rollup?.getCell(columns[i]+row).value;
+    if(!v||typeof v.formula!=='string'||!numeric(v.result)||Math.abs(v.result-info.totalValues[i])>Math.max(1e-8,Math.abs(info.totalValues[i])*1e-12))
+     throw new Error('개략공사비 엑셀 검증 실패: 합계 불일치');
+   }
+  }
   const blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-  const name=safeText(payload.site||'현장').replace(/[\\/:*?"<>|]/g,'_')+'_보수물량_개략공사비.v192.xlsx';
+  const name=safeText(payload.site||'현장').replace(/[\\/:*?"<>|]/g,'_')+'_보수물량_개략공사비.xlsx';
   const link=document.createElement('a'),url=URL.createObjectURL(blob);
   link.href=url;link.download=name;document.body.appendChild(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),20000);
