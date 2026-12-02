@@ -219,7 +219,7 @@ async function check(mod,width,height){
           const custom=d.width==='123'&&Math.abs(measuredQty(d)-.246)<1e-9;
           d.types=['구조체 망상균열'];refresh();const network=labels('widthPreset').includes('0.1m');
           d.types=['비구조체 이질재 균열'];refresh();const joint=labels('widthPreset').includes('0.1m')&&defectGroup(d)==='비구조체';
-          const order=[...el('typeSelect').querySelectorAll('optgroup')][1];const names=[...order.options].map(o=>o.textContent);
+          const order=[...el('typeSelect').querySelectorAll('optgroup')][1];const names=[...order.querySelectorAll('option')].map(o=>o.textContent);
           return {ordinary,mixed,preset,custom,network,joint,order:names.slice(0,4).join('|')==='균열|이질재 균열|마감재 열화|누수흔적'};
         }catch(e){return {error:String(e)}}finally{state=old;selected=oldSelection;refresh();draw()}
       });
