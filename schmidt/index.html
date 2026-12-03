@@ -349,10 +349,13 @@ const alphaVals=[1.9,1.84,1.78,1.72,1.67,1.61,1.55,1.49,1.45,1.4,1.36,1.32,1.28,
 function factor(days){if(days<4)return null;for(let i=alphaDays.length-1;i>=0;i--)if(days>=alphaDays[i])return alphaVals[i];return null}
 function daysBetween(a,b){let x=Date.parse(a+'T12:00:00'),y=Date.parse(b+'T12:00:00');return Math.round((y-x)/86400000)}
 function today(){let d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`}
-let bar=document.createElement('div');bar.className='tools';bar.style.cssText='padding:10px;border:1px solid var(--border,#bcc7d6);border-radius:9px;margin:8px 0;align-items:center';bar.innerHTML='<label style="font-weight:700">콘크리트 준공일 <input id="shCompletionDate" type="date" style="min-width:155px"></label><span id="shAgeStatus" class="muted" style="font-size:12px">점검일은 출력 당일(TODAY)을 기준으로 자동 계산</span>';
+let bar=document.createElement('div');bar.className='tools';bar.style.cssText='padding:10px;border:1px solid var(--border,#bcc7d6);border-radius:9px;margin:8px 0;align-items:center';bar.innerHTML='<label style="font-weight:700;display:block;width:100%">콘크리트 타설일 <select id="shAgeMode" aria-label="콘크리트 타설일 입력 방식"><option value="date">타설일(년월일)</option><option value="days">타설일(일수)</option></select></label><input id="shCompletionDate" aria-label="콘크리트 타설일" type="date" style="min-width:155px"><input id="shAgeDays" aria-label="재령 일수" type="number" min="4" step="1" inputmode="numeric" placeholder="예: 2000일" hidden><span id="shAgeStatus" class="muted" style="font-size:12px"></span>';
 let btn=$('shExcel');btn?.parentElement?.parentElement?.insertBefore(bar,btn.parentElement);
-function show(){let d=$('shCompletionDate');if(!d||typeof site==='undefined'||!site)return;d.value=site.shCompletionDate||'';let n=d.value?daysBetween(d.value,today()):null;let a=n===null?null:factor(n);$('shAgeStatus').textContent=n===null?'준공일을 달력에서 선택하세요. 점검일: '+today():n<0?'준공일이 점검일보다 미래입니다.':`점검일 ${today()} · 재령 ${n}일 · 표 적용계수 α ${a===null?'표 범위 밖':a}`}
-$('shCompletionDate').addEventListener('change',e=>{if(typeof site==='undefined'||!site)return;site.shCompletionDate=e.target.value;save();show()});
+function sh258Age(s,day=today()){if(s.shAgeMode==='days'){let n=Number(s.shAgeDays);return s.shAgeDays!==''&&s.shAgeDays!=null&&Number.isSafeInteger(n)&&n>=4?n:null}const n=s.shCompletionDate?daysBetween(s.shCompletionDate,day):null;return Number.isSafeInteger(n)&&n>=4?n:null}
+function show(){let d=$('shCompletionDate'),mode=$('shAgeMode'),days=$('shAgeDays');if(!d||typeof site==='undefined'||!site)return;let byDays=site.shAgeMode==='days';mode.value=byDays?'days':'date';d.hidden=byDays;days.hidden=!byDays;d.style.display=byDays?'none':'';days.style.display=byDays?'':'none';if(document.activeElement!==d)d.value=site.shCompletionDate||'';if(document.activeElement!==days)days.value=site.shAgeDays??'';let n=sh258Age(site),a=n===null?null:factor(n);$('shAgeStatus').textContent=n===null?(byDays?'재령 일수(4일 이상)를 입력하세요.':'타설일을 선택하세요. 점검일: '+today()):'점검일 '+today()+' · 재령 '+n+'일 · 적용계수 α '+a}
+$('shAgeMode').addEventListener('change',e=>{if(!site)return;site.shAgeMode=e.target.value;save();show()});
+$('shCompletionDate').addEventListener('change',e=>{if(!site)return;site.shCompletionDate=e.target.value;save();show()});
+$('shAgeDays').addEventListener('input',e=>{if(!site)return;site.shAgeDays=e.target.value;save();show()});
 let select=$('siteSelect');select?.addEventListener('change',()=>setTimeout(show,0));
 let newSite=$('newSite');newSite?.addEventListener('click',()=>setTimeout(show,100));setInterval(show,30000);show();
 function bytesFrom64(t){let a=atob(t),b=new Uint8Array(a.length);for(let i=0;i<a.length;i++)b[i]=a.charCodeAt(i);return b}
@@ -394,7 +397,70 @@ function hideRepeatedDesignStrength(files,summary,count){
  }
  xfs.setAttribute('count',String(xfs.children.length));files[idx][1]=new XMLSerializer().serializeToString(styles);
 }
-async function output(){if(typeof site==='undefined'||!site)return alert('현장을 선택하세요.');let date=site.shCompletionDate;if(!date)return alert('콘크리트 준공일을 달력에서 선택하세요.');let age=daysBetween(date,today()),a=factor(age);if(a===null)return alert('재령이 4일 미만이거나 준공일이 미래입니다. 표 적용 범위를 확인하세요.');let marks=site.marks.filter(m=>m.type==='SH');if(!marks.length)return alert('SH 조사 데이터가 없습니다.');if(marks.some(m=>m.reboundMean===null||m.reboundMean===undefined||m.reboundMean===''))return alert('모든 SH 조사 위치에 평균 반발경도 R을 입력하세요.');if(marks.length>8)return alert('현재 원본 샘플에는 차트가 포함된 SH 양식이 8개입니다. 원본 양식을 변형하지 않도록 8개 초과 출력은 이번 버전에서 차단했습니다.');try{btn.disabled=true;btn.textContent='원본 양식에 입력 중…';let files=await unzip(bytesFrom64(template64)),idx=files.findIndex(x=>x[0]==='xl/worksheets/sheet3.xml');if(idx<0)throw Error('원본 신규 시트를 찾지 못했습니다.');let doc=xml(new TextDecoder().decode(files[idx][1]));let all=[];for(let i=0;i<8;i++){let base=1+i*9,m=marks[i];if(!m)continue;let mean=Number(m.reboundMean);if(!Number.isFinite(mean)||mean<8||mean>90)throw Error(`SH-${i+1} 평균 반발경도 값이 올바르지 않습니다.`);let floor=site.pages.find(p=>p.id===m.pageId)?.name||'미지정';let angle=Number(m.angle||0);let vals=hits(mean,i);all.push(vals);setCell(doc,`A${base+1}`,m.member);setCell(doc,`A${base+2}`,`SH-${i+1}`);setCell(doc,`A${base+3}`,floor);setCell(doc,`A${base+4}`,i%2?'단부':'중앙부');setCell(doc,`A${base+5}`,'부재번호 작성 필요');setCell(doc,`B${base+6}`,angle);setCell(doc,`B${base+7}`,mean);setCell(doc,`B${base+8}`,a);let calc=calcOriginal(angle,mean,a);cacheFormula(doc,`D${base+6}`,calc.d);cacheFormula(doc,`C${base+7}`,calc.d);cacheFormula(doc,`E${base+7}`,calc.e);cacheFormula(doc,`H${base+6}`,calc.h7);cacheFormula(doc,`H${base+7}`,calc.h8);cacheFormula(doc,`H${base+8}`,calc.h9);for(let j=0;j<20;j++){let col='BCDE'[Math.floor(j/5)],row=base+1+j%5;setCell(doc,`${col}${row}`,vals[j])}}
+
+// v258: reconstruct only the supplied printable B:Q form, without private sample records,
+// hidden sample sheets, external links, or helper cells. Append to the existing OOXML package.
+function sh258AppendFloorSheets(files,marks,all,age,alpha,site,day){
+ const get=path=>{const f=files.find(x=>x[0]===path);if(!f)throw Error('엑셀 구성 없음: '+path);return xml(typeof f[1]==='string'?f[1]:new TextDecoder().decode(f[1]))};
+ const put=(path,d)=>{const value=typeof d==='string'?d:new XMLSerializer().serializeToString(d),f=files.find(x=>x[0]===path);if(f)f[1]=value;else files.push([path,value])};
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+ const styles=get('xl/styles.xml'),sr=styles.documentElement,child=(p,n)=>[...p.children].find(e=>e.localName===n);
+ const append=(list,markup)=>{const el=xml('<root xmlns="'+ns+'">'+markup+'</root>').documentElement.firstElementChild;const i=list.children.length;list.appendChild(styles.importNode(el,true));list.setAttribute('count',String(list.children.length));return i};
+ const fontDefs={7:[10,0,0],9:[11,0,0],16:[14,1,1],19:[11,1,0],20:[10,0,1],21:[10,1,1],22:[10,1,0]};
+ const fontIds={};for(const [k,[size,bold,sans]] of Object.entries(fontDefs))fontIds[k]=append(child(sr,'fonts'),'<font>'+(bold?'<b/>':'')+'<sz val="'+size+'"/><name val="'+(sans?'함초롬돋움':'함초롬바탕')+'"/><family val="'+(sans?3:1)+'"/><charset val="129"/></font>');
+ const fillIds={};for(const [k,c] of Object.entries({0:null,2:'FFFFFFFF',4:'FFFFFF00',6:'FFFFFFFF',7:'FFDEEBF7',8:'FFBDD7EE',9:'FFD9D9D9'}))fillIds[k]=append(child(sr,'fills'),c?'<fill><patternFill patternType="solid"><fgColor rgb="'+c+'"/><bgColor indexed="64"/></patternFill></fill>':'<fill><patternFill patternType="none"/></fill>');
+ const borderDefs={0:"----",1:"tttt",3:"t---",9:"tt--",17:"-t--",24:"mt--",25:"mt-m",26:"tttm",27:"tt-m",28:"t--m",29:"m---",30:"mttm",31:"t-m-",32:"-tm-",33:"mtm-",34:"--m-",35:"ttm-",36:"m-m-",37:"m--m",38:"---m",39:"ttmt",40:"--mm",41:"-tmm",42:"t-mm",43:"-mmm",44:"m-mm",45:"m-mt",46:"--mt",47:"-tmt",48:"tmm-",49:"mt-m",50:"tt-m",51:"tm-m",52:"t-mt",53:"ttm-",54:"t-tm",55:"--tm",56:"-ttm",57:"tmm-",58:"tm-m",59:"-mm-",60:"-m--",61:"-m-m",70:"tm--"};
+ const borderIds={};for(const [k,v] of Object.entries(borderDefs))borderIds[k]=append(child(sr,'borders'),'<border>'+['left','right','top','bottom'].map((n,i)=>v[i]==='-'?'<'+n+'/>':'<'+n+' style="'+(v[i]==='t'?'thin':'medium')+'"><color rgb="FF000000"/></'+n+'>').join('')+'<diagonal/></border>');
+ let formats=child(sr,'numFmts');if(!formats){formats=styles.createElementNS(ns,'numFmts');sr.insertBefore(formats,sr.firstChild)}
+ const nf={0:0,14:14};let nextFmt=Math.max(163,...[...formats.children].map(x=>Number(x.getAttribute('numFmtId'))||0))+1;
+ for(const [k,v] of Object.entries({176:'0.0_);[Red]\\(0.0\\)',177:'0.00_);[Red]\\(0.00\\)',179:'0_);[Red]\\(0\\)',180:'0.0_ ',181:'0_ '})){nf[k]=nextFmt++;append(formats,'<numFmt numFmtId="'+nf[k]+'" formatCode="'+esc(v)+'"/>')}
+ const xf={"73":[20,7,52,176,0,1],"74":[20,7,30,0,0,1],"75":[20,7,54,176,0,1],"76":[7,2,39,181,0,1],"77":[9,2,31,180,0,1],"78":[9,2,35,180,0,1],"79":[7,2,1,181,0,1],"80":[9,2,3,180,0,1],"81":[7,2,9,180,0,1],"82":[9,2,9,180,0,1],"83":[7,2,26,181,0,1],"84":[9,2,28,180,0,1],"85":[9,2,27,180,0,1],"150":[19,8,44,0,0,1],"151":[19,8,40,0,0,1],"152":[19,8,41,0,0,1],"153":[9,2,36,0,1,1],"154":[9,2,34,0,1,1],"155":[9,0,59,179,0,0],"156":[9,0,60,0,0,0],"157":[9,0,61,0,0,0],"161":[9,2,29,0,1,1],"162":[9,2,0,0,1,1],"163":[9,2,37,0,1,1],"164":[9,2,38,0,1,1],"167":[9,2,9,176,0,1],"173":[19,2,33,0,0,1],"174":[19,2,24,0,0,1],"175":[19,2,25,0,0,1],"176":[9,2,35,176,0,1],"177":[9,2,27,176,0,1],"181":[9,2,35,176,0,1],"183":[9,2,35,180,0,1],"184":[9,2,9,0,0,1],"185":[9,2,27,0,0,1],"186":[9,2,35,0,0,1],"187":[9,2,57,0,0,1],"188":[9,2,70,0,0,1],"189":[9,2,58,0,0,1],"194":[22,8,42,176,0,1],"195":[22,8,40,176,0,1],"196":[22,8,43,176,0,1],"223":[7,9,35,0,0,1],"224":[7,9,9,0,0,1],"225":[7,9,57,0,0,1],"226":[7,9,58,0,0,1],"237":[7,2,52,14,0,1],"238":[7,2,47,14,0,1],"239":[20,7,53,176,0,1],"240":[20,7,50,176,0,1],"241":[7,2,48,0,0,1],"242":[7,2,51,0,0,1],"243":[16,8,45,0,0,1],"244":[16,8,46,0,0,1],"245":[16,8,47,0,0,1],"246":[7,9,35,176,0,1],"247":[7,9,27,176,0,1],"248":[7,9,33,0,0,1],"249":[7,9,24,0,0,1],"250":[7,9,31,0,0,1],"251":[7,9,34,0,0,1],"252":[7,9,32,0,0,1],"253":[7,9,3,0,0,1],"254":[7,9,0,0,0,1],"255":[7,9,17,0,0,1],"256":[7,9,9,176,0,1],"257":[7,9,31,176,0,1],"258":[7,9,3,176,0,1],"259":[21,6,49,0,0,1],"260":[21,6,50,0,0,1],"261":[21,6,51,0,0,1],"262":[7,2,54,0,0,1],"263":[7,2,56,0,0,1],"266":[7,6,54,0,0,1],"267":[7,6,55,0,0,1],"268":[7,2,54,14,0,1],"269":[7,2,55,14,0,1],"270":[7,2,29,0,1,1],"271":[7,2,0,0,1,1],"275":[9,4,35,177,0,1],"276":[9,4,9,177,0,1],"277":[9,4,27,177,0,1],"278":[9,4,31,180,0,1],"279":[9,4,3,180,0,1],"280":[9,4,28,180,0,1]};
+ const styleIds={};for(const [k,[font,fill,border,fmt,justify,wrap]] of Object.entries(xf))styleIds[k]=append(child(sr,'cellXfs'),'<xf numFmtId="'+nf[fmt]+'" fontId="'+fontIds[font]+'" fillId="'+fillIds[fill]+'" borderId="'+borderIds[border]+'" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="'+(justify?'justify':'center')+'" vertical="center" wrapText="'+wrap+'"/></xf>');
+ put('xl/styles.xml',styles);
+ const matrix=[[243,244,244,244,244,244,244,244,244,244,245,73,237,238,239,241],[74,266,267,267,267,267,267,267,75,262,263,75,268,269,240,242],[259,260,260,260,260,260,260,260,260,260,260,260,260,260,260,261],[248,250,251,251,251,252,246,257,246,246,246,246,246,223,223,225],[249,253,254,254,254,255,256,258,247,247,247,247,256,224,224,226],[173,76,76,76,76,76,176,278,176,77,275,78,181,183,186,187],[174,79,79,79,79,79,167,279,167,80,276,81,184,184,184,188],[174,79,79,79,79,79,167,279,167,80,276,82,184,184,184,188],[175,83,83,83,83,83,177,280,177,84,277,85,185,185,185,189],[150,151,151,151,151,151,151,151,151,151,151,152,194,195,195,196],[153,154,154,154,154,154,154,154,154,154,154,154,154,154,154,155],[270,271,271,271,271,271,271,271,271,271,271,271,271,271,271,156],[161,162,162,162,162,162,162,162,162,162,162,162,162,162,162,156],[163,164,164,164,164,164,164,164,164,164,164,164,164,164,164,157]];
+ const cols='BCDEFGHIJKLMNOPQ', widths=[10.75,2.875,2.875,2.875,2.875,2.875,7.625,7.625,7.625,7.625,7.625,8.5,8.625,10.875,7.5,9.375];
+ const wb=get('xl/workbook.xml'),rels=get('xl/_rels/workbook.xml.rels'),types=get('[Content_Types].xml'),sheets=child(wb.documentElement,'sheets');
+ const rn='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pn=rels.documentElement.namespaceURI,tn=types.documentElement.namespaceURI;
+ let names=child(wb.documentElement,'definedNames');if(!names){names=wb.createElementNS(ns,'definedNames');wb.documentElement.insertBefore(names,child(wb.documentElement,'calcPr')||null)}
+ const used=new Set([...sheets.children].map(x=>x.getAttribute('name').toLowerCase()));let sid=Math.max(0,...[...sheets.children].map(x=>Number(x.getAttribute('sheetId')))),part=Math.max(0,...files.map(x=>Number(x[0].match(/^xl\/worksheets\/sheet(\d+)\.xml$/)?.[1])||0));
+ const groups=new Map();marks.forEach((m,i)=>{const floor=site.pages.find(p=>p.id===m.pageId)?.name||'미지정';if(!groups.has(floor))groups.set(floor,[]);groups.get(floor).push(i)});
+ const serial=d=>Math.round((Date.parse(d+'T00:00:00Z')-Date.UTC(1899,11,30))/86400000);
+ const F=(formula,result)=>({formula,result});
+ const ref=(col,row)=>"'조사값'!"+col+row;
+ for(const [floor,indices] of groups){
+  let name=floor.replace(/[\[\]:*?\/\\]/g,'_').replace(/^'+|'+$/g,'').slice(0,31)||'미지정',baseName=name,k=2;while(used.has(name.toLowerCase())){const suffix=' ('+k+++')';name=baseName.slice(0,31-suffix.length)+suffix}used.add(name.toLowerCase());
+  const values={},merge=['B2:L2','N2:O2','P2:P3','Q2:Q3','C3:I3','K3:L3','N3:O3','B4:Q4','B5:B6','C5:G6',...Array.from('HIJKLMNOPQ',c=>c+'5:'+c+'6')];
+  Object.assign(values,{B2:'슈미트해머 압축강도 시험일지',M2:'검침일',N2:serial(day),P2:'재령일수',Q2:age,B3:'용역명',C3:site.name||'현장',J3:'측정위치',K3:floor,M3:'타설일',N3:site.shAgeMode==='days'?'일수 직접 입력':serial(site.shCompletionDate),B4:'시 험 결 과',B5:'부재명',C5:'측정반발경도 값',H5:'평균값R',I5:'보정치ΔR',J5:'기준경도\nRo',K5:'압축강도\nFc',L5:'재령계수\nα',M5:'추정압축강도F\n(Mpa)',N5:'기준\n(설계도면)',O5:'추정압축강도 평균F(Mpa)',P5:'판정',Q5:'비고\n(보정내용)'});
+  let strength=[];
+  indices.forEach((i,j)=>{const m=marks[i],b=7+j*4,a=1+i*9,mean=Number(m.reboundMean),ang=Number(m.angle||0),calc=calcOriginal(ang,mean,alpha),real=Array.isArray(m.reboundHits)&&m.reboundHits.length===20;for(const c of 'BHIJLNOPQ')merge.push(c+b+':'+c+(b+3));
+   values['B'+b]=(m.member||'부재 미지정')+'\nSH-'+(i+1);
+   for(let hit=0;hit<20;hit++){const target='CDEFG'[hit%5]+(b+Math.floor(hit/5)),source='BCDE'[Math.floor(hit/5)]+(a+1+hit%5);values[target]=F('TRUNC('+ref(source.replace(/\d+$/,''),Number(source.match(/\d+$/)[0]))+',0)',all[i][hit])}
+   values['H'+b]=F(ref('B',a+7),mean);values['I'+b]=F(ref('D',a+6),calc.d);values['J'+b]=F('H'+b+'+I'+b,calc.e);
+   const k1=-18+1.27*calc.e,k2=(7.3*calc.e+100)*.098;
+   values['K'+b]=F('-18+1.27*J'+b,k1);values['K'+(b+1)]='식(1)';values['K'+(b+2)]=F('(J'+b+'*7.3+100)*0.098',k2);values['K'+(b+3)]='식(2)';
+   values['L'+b]=F(ref('B',a+8),alpha);values['M'+b]=F(ref('H',a+6),calc.h7);values['M'+(b+1)]='식 (1)';values['M'+(b+2)]=F(ref('H',a+7),calc.h8);values['M'+(b+3)]='식 (2)';
+   values['N'+b]=F("'조사값 정리'!$O$2",24);values['O'+b]=F('ROUND((M'+b+'+M'+(b+2)+')/2,1)',calc.h9);strength.push(calc.h9);
+   const grade=calc.h9>=24?'a':calc.h9>=.85*24?'c':calc.h9>=.7*24?'d':'e';
+   values['P'+b]=real?F('IF(O'+b+'>=N'+b+',"a",IF(O'+b+'>=0.85*N'+b+',"c",IF(O'+b+'>=0.7*N'+b+',"d","e")))',grade):'-';
+   values['Q'+b]=(ang===0?'수평타격':(ang>0?'+':'')+ang+'° 타격')+(real?'':'\n비교용 가상 타격값');
+  });
+  const foot=7+indices.length*4;merge.push('B'+foot+':M'+foot,'N'+foot+':Q'+foot,'Q'+(foot+1)+':Q'+(foot+4));for(let j=1;j<=4;j++)merge.push('B'+(foot+j)+':P'+(foot+j));
+  values['B'+foot]='전체 추정압축강도 평균';values['N'+foot]=F('AVERAGE('+indices.map((_,i)=>'O'+(7+i*4)).join(',')+')',strength.reduce((a,b)=>a+b,0)/strength.length);
+  values['B'+(foot+1)]='R : 측정경도 값(반발도合 / 타격회수合 = 평균값), ΔR : 타격회수, 응력상태, 건조상태에 의한 보정';
+  values['B'+(foot+2)]='Ro : 기준경도 (R + ΔR), Fc = -18.0 + 1.27ㆍRo(일본재료학회), Fc = (7.3Ro+100)×0.098(일본건축학회)';
+  values['B'+(foot+3)]='an : 시험시의 재령에 의한 강도 보정값';values['B'+(foot+4)]='F : 추정강도 (Fc × an)';
+  let rows='';for(let n=2;n<=foot+4;n++){const ix=n<=6?n-2:n<foot?5+(n-7)%4:9+n-foot,height=n<=6?[21,29.25,17.25,28.5,16.5][ix]:n===foot+4?23.25:26.25;rows+='<row r="'+n+'" ht="'+height+'" customHeight="1">'+[...cols].map((c,i)=>{const address=c+n,v=values[address],sty=styleIds[matrix[ix][i]],tag='<c r="'+address+'" s="'+sty+'"';if(v===undefined)return tag+'/>';if(typeof v==='number')return tag+'><v>'+v+'</v></c>';if(typeof v==='object')return tag+(typeof v.result==='string'?' t="str"':'')+'><f>'+esc(v.formula)+'</f><v>'+esc(v.result)+'</v></c>';return tag+' t="inlineStr"><is><t xml:space="preserve">'+esc(v)+'</t></is></c>'}).join('')+'</row>'}
+  const sheetXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="'+ns+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="B2:Q'+(foot+4)+'"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetFormatPr defaultColWidth="9" defaultRowHeight="15.75"/><cols>'+widths.map((w,i)=>'<col min="'+(i+2)+'" max="'+(i+2)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+rows+'</sheetData><mergeCells count="'+merge.length+'">'+merge.map(x=>'<mergeCell ref="'+x+'"/>').join('')+'</mergeCells><pageMargins left="0.25" right="0.25" top="0.75" bottom="0.75" header="0.3" footer="0.3"/><pageSetup paperSize="9" fitToWidth="1" fitToHeight="0" orientation="portrait"/></worksheet>';
+  const path='xl/worksheets/sheet'+(++part)+'.xml',rid='rIdSarchFloor'+part,el=wb.createElementNS(ns,'sheet');el.setAttribute('name',name);el.setAttribute('sheetId',String(++sid));el.setAttributeNS(rn,'r:id',rid);let local=sheets.children.length;sheets.appendChild(el);
+  const rel=rels.createElementNS(pn,'Relationship');rel.setAttribute('Id',rid);rel.setAttribute('Type',rn+'/worksheet');rel.setAttribute('Target','worksheets/sheet'+part+'.xml');rels.documentElement.appendChild(rel);
+  const ct=types.createElementNS(tn,'Override');ct.setAttribute('PartName','/'+path);ct.setAttribute('ContentType','application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml');types.documentElement.appendChild(ct);
+  for(const [key,range] of [['_xlnm.Print_Area','$B$2:$Q$'+(foot+4)],['_xlnm.Print_Titles','$2:$6']]){const n=wb.createElementNS(ns,'definedName');n.setAttribute('name',key);n.setAttribute('localSheetId',String(local));n.textContent="'"+name.replace(/'/g,"''")+"'!"+range;names.appendChild(n)}
+  put(path,xml(sheetXml));
+ }
+ put('xl/workbook.xml',wb);put('xl/_rels/workbook.xml.rels',rels);put('[Content_Types].xml',types);
+}
+
+async function output(){if(typeof site==='undefined'||!site)return alert('현장을 선택하세요.');let age=sh258Age(site),a=age===null?null:factor(age);if(a===null)return alert('콘크리트 타설일 또는 재령 일수(4일 이상)를 확인하세요.');let marks=site.marks.filter(m=>m.type==='SH');if(!marks.length)return alert('SH 조사 데이터가 없습니다.');if(marks.some(m=>m.reboundMean===null||m.reboundMean===undefined||m.reboundMean===''))return alert('모든 SH 조사 위치에 평균 반발경도 R을 입력하세요.');if(marks.length>8)return alert('현재 원본 샘플에는 차트가 포함된 SH 양식이 8개입니다. 원본 양식을 변형하지 않도록 8개 초과 출력은 이번 버전에서 차단했습니다.');try{btn.disabled=true;btn.textContent='원본 양식에 입력 중…';let files=await unzip(bytesFrom64(template64)),idx=files.findIndex(x=>x[0]==='xl/worksheets/sheet3.xml');if(idx<0)throw Error('원본 신규 시트를 찾지 못했습니다.');let doc=xml(new TextDecoder().decode(files[idx][1]));let all=[];for(let i=0;i<8;i++){let base=1+i*9,m=marks[i];if(!m)continue;let mean=Number(m.reboundMean);if(!Number.isFinite(mean)||mean<8||mean>90)throw Error(`SH-${i+1} 평균 반발경도 값이 올바르지 않습니다.`);let floor=site.pages.find(p=>p.id===m.pageId)?.name||'미지정';let angle=Number(m.angle||0);let raw=Array.isArray(m.reboundHits)?m.reboundHits:[],provided=raw.filter(v=>v!==null&&v!==undefined&&v!==''),real=provided.length===20&&raw.length===20&&raw.every(v=>Number.isFinite(Number(v)));if(provided.length&&!real)throw Error(`SH-${i+1} 실측 타격값 20개를 확인하세요.`);let values=real?raw.map(Number):hits(mean,i),vals=values.map(Math.trunc);all.push(vals);setCell(doc,`A${base+1}`,m.member);setCell(doc,`A${base+2}`,`SH-${i+1}`);setCell(doc,`A${base+3}`,floor);setCell(doc,`A${base+4}`,i%2?'단부':'중앙부');setCell(doc,`A${base+5}`,real?'부재번호 작성 필요':'비교용 가상 타격값');setCell(doc,`B${base+6}`,angle);setCell(doc,`B${base+7}`,mean);setCell(doc,`B${base+8}`,a);let calc=calcOriginal(angle,mean,a);cacheFormula(doc,`D${base+6}`,calc.d);cacheFormula(doc,`C${base+7}`,calc.d);cacheFormula(doc,`E${base+7}`,calc.e);cacheFormula(doc,`H${base+6}`,calc.h7);cacheFormula(doc,`H${base+7}`,calc.h8);cacheFormula(doc,`H${base+8}`,calc.h9);for(let j=0;j<20;j++){let col='BCDE'[Math.floor(j/5)],row=base+1+j%5;setLinkedFormula(doc,`${col}${row}`,`TRUNC(${values[j]},0)`,vals[j])}}
 // Unused SH blocks are hidden, not deleted, to preserve original formulas and formatting.
 if(marks.length<8){const rows=doc.getElementsByTagNameNS(ns,'row');for(let ri=0;ri<rows.length;ri++){let r=Number(rows[ri].getAttribute('r'));if(r>marks.length*9 && r<=72){rows[ri].setAttribute('hidden','1');}}}
 files[idx][1]=new XMLSerializer().serializeToString(doc);
@@ -407,7 +473,7 @@ for(let i=0;i<8;i++){
  let mean=Number(m.reboundMean),angle=Number(m.angle||0),floor=site.pages.find(p=>p.id===m.pageId)?.name||'미지정',calc=calcOriginal(angle,mean,a);
  let member=m.member||'부재 미지정',loc=i%2?'단부':'중앙부';
  setLinkedFormula(summary,`A${r}`,`'조사값'!A${base+2}`,`SH-${i+1}`);
- setCell(summary,`B${r}`,`${floor} / ${member} / ${loc} / 부재번호 작성 필요`);
+ setCell(summary,`B${r}`,`${floor} / ${member} / ${loc} / ${Array.isArray(m.reboundHits)&&m.reboundHits.length===20?'부재번호 작성 필요':'비교용 가상 타격값'}`);
  setCell(summary,`C${r}`,`${angle>0?'+':''}${angle}˚`);
  setLinkedFormula(summary,`D${r}`,`'조사값'!D${base+6}`,calc.d);
  setLinkedFormula(summary,`E${r}`,`'조사값'!E${base+7}`,calc.e);
@@ -429,10 +495,11 @@ files[si][1]=new XMLSerializer().serializeToString(summary);
 for(let i=0;i<marks.length;i++){let ci=files.findIndex(x=>x[0]===`xl/charts/chart${i+1}.xml`);if(ci<0)continue;let chart=xml(new TextDecoder().decode(files[ci][1])),v=all[i];let series=chart.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/chart','ser');for(let j=0;j<Math.min(series.length,4);j++){let pts=series[j].getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/chart','pt');for(let k=0;k<Math.min(pts.length,5);k++){let vv=pts[k].getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/chart','v')[0];if(vv)vv.textContent=String(v[j*5+k])}}files[ci][1]=new XMLSerializer().serializeToString(chart)}
 // Request full recalculation for formulas beyond the cached SH cells.
 let wi=files.findIndex(x=>x[0]==='xl/workbook.xml');if(wi>=0){let wd=xml(new TextDecoder().decode(files[wi][1]));let cp=wd.getElementsByTagNameNS(ns,'calcPr')[0];if(!cp){cp=wd.createElementNS(ns,'calcPr');wd.documentElement.appendChild(cp)}cp.setAttribute('calcMode','auto');cp.setAttribute('fullCalcOnLoad','1');cp.setAttribute('forceFullCalc','1');files[wi][1]=new XMLSerializer().serializeToString(wd)}
-let blob=await makeZip(files),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=(site.name||'SMETRIC').replace(/[\\/:*?"<>|]/g,'_')+'_슈미트시험일지_원본양식.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);alert(`v3 원본 양식으로 SH ${marks.length}개 출력했습니다. 미사용 구간은 숨김 처리했습니다. 재령 ${age}일, 적용계수 ${a}. 타격값은 비교용 가상값입니다.`)}catch(e){console.error(e);alert('원본 양식 출력 오류: '+e.message)}finally{btn.disabled=false;btn.textContent='슈미트 시험일지 Excel (.xlsx)'}}
+sh258AppendFloorSheets(files,marks,all,age,a,site,today());
+let blob=await makeZip(files),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=(site.name||'SMETRIC').replace(/[\\/:*?"<>|]/g,'_')+'_슈미트시험일지_원본양식.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);alert(`SH ${marks.length}개 출력 완료 · 재령 ${age}일 · 적용계수 ${a}. 실측 20개가 없는 조사 위치의 타격값은 비교용 가상값으로 표시했습니다.`)}catch(e){console.error(e);alert('원본 양식 출력 오류: '+e.message)}finally{btn.disabled=false;btn.textContent='슈미트 시험일지 Excel (.xlsx)'}}
 btn?.addEventListener('click',output);
 })();
-</script><script id="sm-offline-registration-v40">if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=257',{scope:'./'}).catch(e=>console.warn('SMETRIC offline:',e)));</script>
+</script><script id="sm-offline-registration-v40">if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=258',{scope:'./'}).catch(e=>console.warn('SMETRIC offline:',e)));</script>
 <script id="smetric-v43-unified-script">
 (function(){
 "use strict";
@@ -638,7 +705,7 @@ panel.appendChild(sm52Camera);
  const deck=panel.querySelector('.sm43-deck');if(deck)panel.insertBefore(camera,deck.nextSibling);
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready();
-})();</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=257',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();
+})();</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=258',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();
 $('sm63Rotate').onclick=()=>{if(!site)return;page().rotation=((page().rotation||0)+90)%360;syncUI();draw();save()};
 </script><style id="smetric-v66-update-style">
 #smetric-v66-update{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(16px);z-index:2147483646;max-width:min(90vw,370px);padding:9px 14px;border-radius:11px;background:rgba(24,47,63,.91);color:#e9fff5;box-shadow:0 6px 24px rgba(0,0,0,.16);font:500 12px/1.5 system-ui,sans-serif;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s,transform .3s}
@@ -649,21 +716,21 @@ const BASE='/SEOB/';let shown=false;let running=false;
 function toast(message){if(shown)return;shown=true;let el=document.getElementById('smetric-v66-update');if(!el){el=document.createElement('div');el.id='smetric-v66-update';el.setAttribute('role','status');el.setAttribute('aria-live','polite');document.body.appendChild(el)}el.textContent=message;requestAnimationFrame(()=>el.classList.add('visible'));setTimeout(()=>{el.classList.remove('visible');setTimeout(()=>el.remove(),350)},4500)}
 function status(worker){return new Promise(resolve=>{if(!worker)return resolve(null);const ch=new MessageChannel();let timer=setTimeout(()=>resolve(null),4500);ch.port1.onmessage=e=>{clearTimeout(timer);resolve(e.data)};try{worker.postMessage({type:'SMETRIC_OFFLINE_STATUS'},[ch.port2])}catch(e){clearTimeout(timer);resolve(null)}})}
 async function run(){if(running||!navigator.onLine)return;running=true;try{
- const reg=await navigator.serviceWorker.register(BASE+'seob-sw.js?v=257',{scope:BASE,updateViaCache:'none'});
+ const reg=await navigator.serviceWorker.register(BASE+'seob-sw.js?v=258',{scope:BASE,updateViaCache:'none'});
  await reg.update();
  // New worker may be installing; only report success after it has activated and cached all files.
  let worker=reg.active;if(reg.installing){await new Promise(resolve=>{const w=reg.installing;const timeout=setTimeout(resolve,18000);w.addEventListener('statechange',()=>{if(w.state==='activated'||w.state==='redundant'){clearTimeout(timeout);resolve()}})});worker=reg.active}
  if(reg.waiting){worker=reg.waiting}
  const result=await status(worker);
- if(result&&result.version==='v257'&&result.ready&&worker===reg.active){
+ if(result&&result.version==='v258'&&result.ready&&worker===reg.active){
    // Also refresh per-module registrations; they have their own offline scopes.
    const regs=await navigator.serviceWorker.getRegistrations();
    const locals=regs.filter(r=>r.scope!==reg.scope&&r.scope.startsWith(reg.scope)&&/\/(survey|drawing|schmidt|tilt)\/$/.test(r.scope));
    await Promise.allSettled(locals.map(r=>r.update()));
    const checks=await Promise.all(locals.map(r=>status(r.active)));
-   if(!checks.every(x=>x?.ready&&x.version==='v257'))return;
-   let previous=null;try{previous=localStorage.getItem('sarch-offline-ready-release');localStorage.setItem('sarch-offline-ready-release','257')}catch(e){}
-   if(previous&&Number(previous)<257)toast('✓ S:ARCH v257 오프라인 업데이트 준비 완료');
+   if(!checks.every(x=>x?.ready&&x.version==='v258'))return;
+   let previous=null;try{previous=localStorage.getItem('sarch-offline-ready-release');localStorage.setItem('sarch-offline-ready-release','258')}catch(e){}
+   if(previous&&Number(previous)<258)toast('✓ S:ARCH v258 오프라인 업데이트 준비 완료');
    
  }
 }catch(e){console.warn('SMETRIC v66 update:',e)}finally{running=false}}
@@ -727,4 +794,4 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)run()});
 <script defer src="../sarch-workspace-v142.js?v=161"></script>
 <link rel="stylesheet" href="../sarch-shell-v145.css?v=147">
 <script defer src="../sarch-shell-v145.js?v=145"></script>
-<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=257"><script defer src="../sarch-theme-v214.js?v=257"></script></body></html>
+<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=258"><script defer src="../sarch-theme-v214.js?v=258"></script></body></html>

@@ -774,8 +774,32 @@ async function check(mod,width,height){
   }
 
   if(mod==="schmidt"&&width===1280){
-    const result=await page.evaluate(async()=>{const oldMarks=site.marks,oldDate=site.shCompletionDate,oldAlert=window.alert,oldURL=URL.createObjectURL,oldClick=HTMLAnchorElement.prototype.click;let output=null;try{site.shCompletionDate="2020-01-01";const pageId=site.pages[0]?.id;site.marks=[{type:"SH",member:"기둥",pageId,reboundMean:32,angle:0},{type:"SH",member:"보",pageId,reboundMean:35,angle:0}];window.alert=()=>{};URL.createObjectURL=function(blob){if(blob?.type?.includes("spreadsheetml"))output=blob;return oldURL.call(this,blob)};HTMLAnchorElement.prototype.click=function(){if(!this.download?.endsWith(".xlsx"))return oldClick.call(this)};document.getElementById("shExcel").click();for(let i=0;i<160&&!output;i++)await new Promise(r=>setTimeout(r,100));if(!output)return {error:"no XLSX generated"};const z=await JSZip.loadAsync(await output.arrayBuffer()),ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main",parse=s=>new DOMParser().parseFromString(s,"application/xml"),sheet=parse(await z.file("xl/worksheets/sheet4.xml").async("string")),styles=parse(await z.file("xl/styles.xml").async("string")),cells=[...sheet.getElementsByTagNameNS(ns,"c")],c2=cells.find(c=>c.getAttribute("r")==="O2"),c3=cells.find(c=>c.getAttribute("r")==="O3"),xfs=styles.getElementsByTagNameNS(ns,"cellXfs")[0],fmtOf=c=>xfs.children[Number(c.getAttribute("s")||0)].getAttribute("numFmtId"),fmt=[...styles.getElementsByTagNameNS(ns,"numFmt")].find(x=>x.getAttribute("numFmtId")===fmtOf(c3));return {first:c2.getElementsByTagNameNS(ns,"v")[0]?.textContent,second:c3.getElementsByTagNameNS(ns,"v")[0]?.textContent,formula:c3.getElementsByTagNameNS(ns,"f")[0]?.textContent,hidden:fmt?.getAttribute("formatCode"),different:fmtOf(c2)!==fmtOf(c3)}}catch(e){return {error:String(e)}}finally{site.marks=oldMarks;site.shCompletionDate=oldDate;window.alert=oldAlert;URL.createObjectURL=oldURL;HTMLAnchorElement.prototype.click=oldClick;}});
-    report(id,"SH XLSX one visible editable design strength, formula retained",result.first==="24"&&result.second==="24"&&result.formula==="$O$2"&&result.hidden===";;;"&&result.different,JSON.stringify(result));
+    const result=await page.evaluate(async()=>{
+      const oldMarks=site.marks,oldPages=site.pages,oldDate=site.shCompletionDate,oldMode=site.shAgeMode,oldDays=site.shAgeDays,oldAlert=window.alert,oldURL=URL.createObjectURL,oldClick=HTMLAnchorElement.prototype.click;
+      let output=null;const alerts=[];
+      try{
+       site.shCompletionDate="2020-01-01";site.shAgeMode="days";site.shAgeDays="2300";
+       site.pages=[{id:"qa-sh-floor1",name:"지상1층"},{id:"qa-sh-floor2",name:"지상2층"}];
+       site.marks=[{type:"SH",member:"기둥",pageId:"qa-sh-floor1",reboundMean:32,angle:0,reboundHits:Array.from({length:20},(_,i)=>30.95+i*.1)},{type:"SH",member:"보",pageId:"qa-sh-floor2",reboundMean:35,angle:0},{type:"SH",member:"벽체",pageId:"qa-sh-floor1",reboundMean:36,angle:0}];
+       const before=JSON.stringify(site.marks);
+       window.alert=m=>alerts.push(String(m));URL.createObjectURL=function(blob){if(blob?.type?.includes("spreadsheetml"))output=blob;return oldURL.call(this,blob)};HTMLAnchorElement.prototype.click=function(){if(!this.download?.endsWith(".xlsx"))return oldClick.call(this)};
+       document.getElementById("shExcel").click();for(let i=0;i<160&&!output;i++)await new Promise(r=>setTimeout(r,100));if(!output)return {error:"no XLSX generated",alerts};
+       const z=await JSZip.loadAsync(await output.arrayBuffer()),ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main",rn="http://schemas.openxmlformats.org/officeDocument/2006/relationships",parse=s=>new DOMParser().parseFromString(s,"application/xml"),read=async p=>parse(await z.file(p).async("string"));
+       const sheet=await read("xl/worksheets/sheet4.xml"),styles=await read("xl/styles.xml"),raw=await read("xl/worksheets/sheet3.xml"),wb=await read("xl/workbook.xml"),rels=await read("xl/_rels/workbook.xml.rels");
+       const cell=(doc,r)=>[...doc.getElementsByTagNameNS(ns,"c")].find(c=>c.getAttribute("r")===r),val=(doc,r)=>cell(doc,r)?.getElementsByTagNameNS(ns,"v")[0]?.textContent,formula=(doc,r)=>cell(doc,r)?.getElementsByTagNameNS(ns,"f")[0]?.textContent;
+       const c2=cell(sheet,"O2"),c3=cell(sheet,"O3"),xfs=styles.getElementsByTagNameNS(ns,"cellXfs")[0],fmtOf=c=>xfs.children[Number(c.getAttribute("s")||0)].getAttribute("numFmtId"),fmt=[...styles.getElementsByTagNameNS(ns,"numFmt")].find(x=>x.getAttribute("numFmtId")===fmtOf(c3));
+       const floorSheet=async name=>{const e=[...wb.getElementsByTagNameNS(ns,"sheet")].find(s=>s.getAttribute("name")===name),rel=[...rels.documentElement.children].find(x=>x.getAttribute("Id")===e.getAttributeNS(rn,"id"));return read("xl/"+rel.getAttribute("Target"))};
+       const a=await floorSheet("지상1층"),b=await floorSheet("지상2층");
+       const textCell=(doc,r)=>cell(doc,r)?.textContent;
+       const truncated=val(raw,"B2")==="30"&&formula(raw,"B2")==="TRUNC(30.95,0)"&&val(a,"C7")==="30"&&formula(a,"C7")==="TRUNC('조사값'!B2,0)";
+       const age=val(a,"Q2")==="2300"&&val(a,"L7")==="0.64"&&val(a,"L11")==="0.64"&&val(b,"L7")==="0.64";
+       const grouped=textCell(a,"B7").includes("SH-1")&&textCell(a,"B11").includes("SH-3")&&textCell(b,"B7").includes("SH-2");
+       const safe=textCell(b,"Q7").includes("비교용 가상")&&textCell(b,"P7")==="-"&&JSON.stringify(site.marks)===before;
+       const styleValid=[a,b].every(d=>[...d.getElementsByTagNameNS(ns,"c")].every(c=>Number(c.getAttribute("s"))<xfs.children.length));
+       return {first:val(sheet,"O2"),second:val(sheet,"O3"),formula:formula(sheet,"O3"),hidden:fmt?.getAttribute("formatCode"),different:fmtOf(c2)!==fmtOf(c3),truncated,age,grouped,safe,styleValid};
+      }catch(e){return {error:String(e),alerts}}finally{site.marks=oldMarks;site.pages=oldPages;site.shCompletionDate=oldDate;site.shAgeMode=oldMode;site.shAgeDays=oldDays;window.alert=oldAlert;URL.createObjectURL=oldURL;HTMLAnchorElement.prototype.click=oldClick;}
+    });
+    report(id,"SH XLSX age days, integer hits, floor forms, and one editable design strength",result.first==="24"&&result.second==="24"&&result.formula==="$O$2"&&result.hidden===";;;"&&result.different&&result.truncated&&result.age&&result.grouped&&result.safe&&result.styleValid,JSON.stringify(result));
   }
   if(mod==="tilt"&&width===1280){
     const tiltc=page.locator("#canvas");
@@ -919,7 +943,7 @@ async function checkThemes(width,height){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-257"&&
+    c.dataset.sarchSceneVersion===t+"-258"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{

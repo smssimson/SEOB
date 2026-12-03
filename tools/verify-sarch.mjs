@@ -497,3 +497,8 @@ const front257=read('survey/index.html');
 ok(front257.includes('inside=sm257InteriorExport();')&&front257.includes('const inside=sm257InteriorExport();')&&front257.includes('src:inside[i+6].image'),'both album exports share sorted photo and caption pairs');
 const rank257=new Function(front257.slice(front257.indexOf('function sm257InteriorFloorRank('),front257.indexOf('function sm257InteriorExport('))+';return sm257InteriorFloorRank')();
 ok(rank257('옥탑층')>rank257('옥상')&&rank257('옥상')>rank257('지상10층')&&rank257('지상10층')>rank257('지상1층')&&rank257('지상1층')>rank257('지하2층')&&rank257('지하2층')>rank257('지하10층')&&rank257('미분류')===-Infinity,'top-to-bottom numeric floor order including roof and unknown');
+
+// v258 SH: preserve date compatibility, direct elapsed days, and new floor-form links.
+const sh258=read('schmidt/index.html');
+ok(sh258.includes('id="shAgeMode"')&&sh258.includes('id="shAgeDays"')&&sh258.includes('site.shCompletionDate'),'SH age selector retains existing stored date');
+ok(sh258.includes('sh258AppendFloorSheets(files,marks,all,age,a,site,today())')&&sh258.includes('TRUNC('),'SH floor sheets link integer rebound values');
