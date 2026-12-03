@@ -962,11 +962,32 @@ async function checkThemes(width,height){
  try{
  await page.goto(root,{waitUntil:"load"});
  await page.locator("#sarchGlobalTheme").waitFor({state:"attached"});
+ const chooser=await page.locator("#sarchWorkChooser").isVisible();
+ await page.locator("#sarchGoReport").click();
+ await page.locator('[data-report-service="shoring"]').click();
+ const rounds=await page.locator("#rpRounds a").allTextContents();
+ await page.locator("#rpRounds a").last().click();
+ await page.locator("#rpEditorTitle").waitFor({state:"visible"});
+ const roundTitle=await page.locator("#rpEditorTitle").textContent();
+ await page.locator("#rpSite").fill("QA 테스트 현장");
+ await page.locator("#rpForm button[type=submit]").click();
+ const saved=await page.locator("#rpDrafts button").first().textContent();
+ await page.locator('#sarchReportEditor a[href="#report"]').click();
+ await page.locator('[data-report-service="drill"]').click();
+ await page.waitForFunction(()=>document.getElementById("rpEditorTitle").textContent==="천공기 보고서 작성"&&!document.getElementById("sarchReportEditor").hidden);
+ const drillTitle=await page.locator("#rpEditorTitle").textContent();
+ const noRounds=!(await page.locator("#rpRoundDialog").isVisible());
+ await page.locator('#sarchReportEditor a[href="#report"]').click();
+ const counts=await page.evaluate(()=>({facility:document.querySelectorAll("#rpFacility button").length,initial:document.querySelectorAll("#rpInitial button").length,regular:document.querySelectorAll("#rpRegular button").length}));
+ await page.locator('#sarchReportView a[href="#"]').click();
+ await page.locator("#sarchGoField").click();
+ await page.locator("#sarchFieldView").waitFor({state:"visible"});
+ report("home-"+width,"field/report chooser, complete catalog, round and draft routing",chooser&&rounds.join("|")==="1차|2차"&&roundTitle.includes("2차")&&saved.includes("QA 테스트 현장")&&drillTitle==="천공기 보고서 작성"&&noRounds&&counts.facility===5&&counts.initial===2&&counts.regular===10,JSON.stringify({rounds,roundTitle,saved,drillTitle,counts}));
  for(const theme of themes){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-264"&&
+    c.dataset.sarchSceneVersion===t+"-265"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{

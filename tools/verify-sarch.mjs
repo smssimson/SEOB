@@ -514,3 +514,6 @@ ok(sh263.includes("N3:site.shAgeMode==='days'?F('N2-Q2',serial(day)-age):serial(
 
 const sh264=read('schmidt/index.html');
 ok(sh264.includes('id="sketchNew">✏️ 스케치')&&!sh264.includes('id="sketchEdit"')&&sh264.includes('snapshot();page().image=src;sketchTarget=null')&&sh264.includes('page()?.id!==sketchTarget.pageId'), 'SH unified sketch edits selected floor without adding pages');
+
+const home265=read('index.html');
+ok(home265.includes('id="sarchWorkChooser"')&&home265.includes('id="sarchFieldView"')&&home265.includes('id="sarchReportView"')&&home265.includes('["facility-survey","실태조사","facility",0]')&&home265.includes('["shoring","높이 5m 이상 거푸집 및 동바리","regular",2]')&&home265.includes('["regular","정기안전점검","regular",3]')&&home265.includes('sarch-report-drafts-v265'),'separate field and report entry points with round-specific isolated drafts');
