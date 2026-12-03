@@ -794,7 +794,7 @@ async function check(mod,width,height){
        const truncated=val(raw,"B11")==="30"&&formula(raw,"B11")==="TRUNC(30.95,0)"&&val(a,"C7")==="30"&&formula(a,"C7")==="TRUNC('조사값'!B11,0)";
        const age=val(a,"Q2")==="2300"&&val(a,"L7")==="0.64"&&val(a,"L11")==="0.64"&&val(b,"L7")==="0.64";
        const grouped=textCell(a,"B7").includes("SH-2")&&textCell(a,"B11").includes("SH-3")&&textCell(b,"B7").includes("SH-1")&&[...wb.getElementsByTagNameNS(ns,"sheet")].slice(-2).map(e=>e.getAttribute("name")).join("|")==="지상2층|지상1층";
-       const safe=textCell(b,"Q7")==="수직타격"&&textCell(a,"Q7")==="수평타격"&&textCell(a,"Q11")==="대각타격"&&textCell(raw,"A6").includes("비교용 가상")&&textCell(b,"P7")==="-"&&JSON.stringify(site.marks)===before&&[a,b].every(d=>d.getElementsByTagNameNS(ns,"sheetView")[0].getAttribute("view")==="pageBreakPreview");
+       const safe=textCell(b,"Q7")==="수직타격"&&textCell(a,"Q7")==="수평타격"&&textCell(a,"Q11")==="대각타격"&&textCell(raw,"A6").includes("비교용 가상")&&textCell(b,"P7")==="-"&&textCell(b,"B15").includes("SH-1의 타격값은 모의값(실측값 아님)")&&textCell(a,"B19").includes("SH-3의 타격값은 모의값(실측값 아님)")&&!textCell(a,"B19").includes("SH-2,")&&JSON.stringify(site.marks)===before&&[a,b].every(d=>d.getElementsByTagNameNS(ns,"sheetView")[0].getAttribute("view")==="pageBreakPreview");
        const styleValid=[a,b].every(d=>[...d.getElementsByTagNameNS(ns,"c")].every(c=>Number(c.getAttribute("s"))<xfs.children.length));
        return {first:val(sheet,"O2"),second:val(sheet,"O3"),formula:formula(sheet,"O3"),hidden:fmt?.getAttribute("formatCode"),different:fmtOf(c2)!==fmtOf(c3),truncated,age,grouped,safe,styleValid};
       }catch(e){return {error:String(e),alerts}}finally{site.marks=oldMarks;site.pages=oldPages;site.shCompletionDate=oldDate;site.shAgeMode=oldMode;site.shAgeDays=oldDays;window.alert=oldAlert;URL.createObjectURL=oldURL;HTMLAnchorElement.prototype.click=oldClick;}
@@ -943,7 +943,7 @@ async function checkThemes(width,height){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-259"&&
+    c.dataset.sarchSceneVersion===t+"-260"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{
