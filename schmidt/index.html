@@ -349,7 +349,7 @@ const alphaVals=[1.9,1.84,1.78,1.72,1.67,1.61,1.55,1.49,1.45,1.4,1.36,1.32,1.28,
 function factor(days){if(days<4)return null;for(let i=alphaDays.length-1;i>=0;i--)if(days>=alphaDays[i])return alphaVals[i];return null}
 function daysBetween(a,b){let x=Date.parse(a+'T12:00:00'),y=Date.parse(b+'T12:00:00');return Math.round((y-x)/86400000)}
 function today(){let d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`}
-let bar=document.createElement('div');bar.className='tools';bar.style.cssText='padding:10px;border:1px solid var(--border,#bcc7d6);border-radius:9px;margin:8px 0;align-items:center';bar.innerHTML='<label style="font-weight:700;display:block;width:100%">콘크리트 타설일 <select id="shAgeMode" aria-label="콘크리트 타설일 입력 방식"><option value="date">타설일(년월일)</option><option value="days">타설일(일수)</option></select></label><input id="shCompletionDate" aria-label="콘크리트 타설일" type="date" style="min-width:155px"><input id="shAgeDays" aria-label="재령 일수" type="number" min="4" step="1" inputmode="numeric" placeholder="예: 2000일" hidden><span id="shAgeStatus" class="muted" style="font-size:12px"></span>';
+let bar=document.createElement('div');bar.className='tools';bar.style.cssText='padding:10px;border:1px solid var(--border,#bcc7d6);border-radius:9px;margin:8px 0;align-items:center';bar.innerHTML='<label style="font-weight:700;display:block;width:100%">콘크리트 타설일 <select id="shAgeMode" aria-label="콘크리트 타설일 입력 방식"><option value="date">년월일</option><option value="days">일수</option></select></label><input id="shCompletionDate" aria-label="콘크리트 타설일" type="date" style="min-width:155px"><input id="shAgeDays" aria-label="재령 일수" type="number" min="4" step="1" inputmode="numeric" placeholder="예: 2000일" hidden><span id="shAgeStatus" class="muted" style="font-size:12px"></span>';
 let btn=$('shExcel');btn?.parentElement?.parentElement?.insertBefore(bar,btn.parentElement);
 function sh258Age(s,day=today()){if(s.shAgeMode==='days'){let n=Number(s.shAgeDays);return s.shAgeDays!==''&&s.shAgeDays!=null&&Number.isSafeInteger(n)&&n>=4?n:null}const n=s.shCompletionDate?daysBetween(s.shCompletionDate,day):null;return Number.isSafeInteger(n)&&n>=4?n:null}
 function show(){let d=$('shCompletionDate'),mode=$('shAgeMode'),days=$('shAgeDays');if(!d||typeof site==='undefined'||!site)return;let byDays=site.shAgeMode==='days';mode.value=byDays?'days':'date';d.hidden=byDays;days.hidden=!byDays;d.style.display=byDays?'none':'';days.style.display=byDays?'':'none';if(document.activeElement!==d)d.value=site.shCompletionDate||'';if(document.activeElement!==days)days.value=site.shAgeDays??'';let n=sh258Age(site),a=n===null?null:factor(n);$('shAgeStatus').textContent=n===null?(byDays?'재령 일수(4일 이상)를 입력하세요.':'타설일을 선택하세요. 점검일: '+today()):'점검일 '+today()+' · 재령 '+n+'일 · 적용계수 α '+a}
@@ -523,7 +523,7 @@ sh258AppendFloorSheets(files,marks,all,age,a,site,today());
 let blob=await makeZip(files),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=(site.name||'SMETRIC').replace(/[\\/:*?"<>|]/g,'_')+'_슈미트시험일지_원본양식.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);alert(`SH ${marks.length}개 출력 완료 · 재령 ${age}일 · 적용계수 ${a}. 실측 20개가 없는 조사 위치의 타격값은 비교용 가상값으로 표시했습니다.`)}catch(e){console.error(e);alert('원본 양식 출력 오류: '+e.message)}finally{btn.disabled=false;btn.textContent='슈미트 시험일지 Excel (.xlsx)'}}
 btn?.addEventListener('click',output);
 })();
-</script><script id="sm-offline-registration-v40">if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=261',{scope:'./'}).catch(e=>console.warn('SMETRIC offline:',e)));</script>
+</script><script id="sm-offline-registration-v40">if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=262',{scope:'./'}).catch(e=>console.warn('SMETRIC offline:',e)));</script>
 <script id="smetric-v43-unified-script">
 (function(){
 "use strict";
@@ -729,7 +729,7 @@ panel.appendChild(sm52Camera);
  const deck=panel.querySelector('.sm43-deck');if(deck)panel.insertBefore(camera,deck.nextSibling);
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready();
-})();</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=261',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();
+})();</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=262',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();
 $('sm63Rotate').onclick=()=>{if(!site)return;page().rotation=((page().rotation||0)+90)%360;syncUI();draw();save()};
 </script><style id="smetric-v66-update-style">
 #smetric-v66-update{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(16px);z-index:2147483646;max-width:min(90vw,370px);padding:9px 14px;border-radius:11px;background:rgba(24,47,63,.91);color:#e9fff5;box-shadow:0 6px 24px rgba(0,0,0,.16);font:500 12px/1.5 system-ui,sans-serif;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s,transform .3s}
@@ -740,21 +740,21 @@ const BASE='/SEOB/';let shown=false;let running=false;
 function toast(message){if(shown)return;shown=true;let el=document.getElementById('smetric-v66-update');if(!el){el=document.createElement('div');el.id='smetric-v66-update';el.setAttribute('role','status');el.setAttribute('aria-live','polite');document.body.appendChild(el)}el.textContent=message;requestAnimationFrame(()=>el.classList.add('visible'));setTimeout(()=>{el.classList.remove('visible');setTimeout(()=>el.remove(),350)},4500)}
 function status(worker){return new Promise(resolve=>{if(!worker)return resolve(null);const ch=new MessageChannel();let timer=setTimeout(()=>resolve(null),4500);ch.port1.onmessage=e=>{clearTimeout(timer);resolve(e.data)};try{worker.postMessage({type:'SMETRIC_OFFLINE_STATUS'},[ch.port2])}catch(e){clearTimeout(timer);resolve(null)}})}
 async function run(){if(running||!navigator.onLine)return;running=true;try{
- const reg=await navigator.serviceWorker.register(BASE+'seob-sw.js?v=261',{scope:BASE,updateViaCache:'none'});
+ const reg=await navigator.serviceWorker.register(BASE+'seob-sw.js?v=262',{scope:BASE,updateViaCache:'none'});
  await reg.update();
  // New worker may be installing; only report success after it has activated and cached all files.
  let worker=reg.active;if(reg.installing){await new Promise(resolve=>{const w=reg.installing;const timeout=setTimeout(resolve,18000);w.addEventListener('statechange',()=>{if(w.state==='activated'||w.state==='redundant'){clearTimeout(timeout);resolve()}})});worker=reg.active}
  if(reg.waiting){worker=reg.waiting}
  const result=await status(worker);
- if(result&&result.version==='v261'&&result.ready&&worker===reg.active){
+ if(result&&result.version==='v262'&&result.ready&&worker===reg.active){
    // Also refresh per-module registrations; they have their own offline scopes.
    const regs=await navigator.serviceWorker.getRegistrations();
    const locals=regs.filter(r=>r.scope!==reg.scope&&r.scope.startsWith(reg.scope)&&/\/(survey|drawing|schmidt|tilt)\/$/.test(r.scope));
    await Promise.allSettled(locals.map(r=>r.update()));
    const checks=await Promise.all(locals.map(r=>status(r.active)));
-   if(!checks.every(x=>x?.ready&&x.version==='v261'))return;
-   let previous=null;try{previous=localStorage.getItem('sarch-offline-ready-release');localStorage.setItem('sarch-offline-ready-release','261')}catch(e){}
-   if(previous&&Number(previous)<261)toast('✓ S:ARCH v261 오프라인 업데이트 준비 완료');
+   if(!checks.every(x=>x?.ready&&x.version==='v262'))return;
+   let previous=null;try{previous=localStorage.getItem('sarch-offline-ready-release');localStorage.setItem('sarch-offline-ready-release','262')}catch(e){}
+   if(previous&&Number(previous)<262)toast('✓ S:ARCH v262 오프라인 업데이트 준비 완료');
    
  }
 }catch(e){console.warn('SMETRIC v66 update:',e)}finally{running=false}}
@@ -818,4 +818,4 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)run()});
 <script defer src="../sarch-workspace-v142.js?v=161"></script>
 <link rel="stylesheet" href="../sarch-shell-v145.css?v=147">
 <script defer src="../sarch-shell-v145.js?v=145"></script>
-<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=261"><script defer src="../sarch-theme-v214.js?v=261"></script></body></html>
+<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=262"><script defer src="../sarch-theme-v214.js?v=262"></script></body></html>

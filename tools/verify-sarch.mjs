@@ -500,7 +500,7 @@ ok(rank257('옥탑층')>rank257('옥상')&&rank257('옥상')>rank257('지상10�
 
 // v258 SH: preserve date compatibility, direct elapsed days, and new floor-form links.
 const sh258=read('schmidt/index.html');
-ok(sh258.includes('id="shAgeMode"')&&sh258.includes('id="shAgeDays"')&&sh258.includes('site.shCompletionDate'),'SH age selector retains existing stored date');
+ok(sh258.includes('id="shAgeMode"')&&sh258.includes('id="shAgeDays"')&&sh258.includes('site.shCompletionDate')&&sh258.includes('<option value="date">년월일</option><option value="days">일수</option>'),'SH short age selector labels retain existing stored date');
 ok(sh258.includes('sh258AppendFloorSheets(files,marks,all,age,a,site,today())')&&sh258.includes('TRUNC('),'SH floor sheets link integer rebound values');
 
 const sh259=read('schmidt/index.html');
