@@ -780,7 +780,7 @@ async function check(mod,width,height){
       try{
        site.shCompletionDate="2020-01-01";site.shAgeMode="days";site.shAgeDays="2300";
        site.pages=[{id:"qa-sh-floor1",name:"지상1층"},{id:"qa-sh-floor2",name:"지상2층"}];
-       site.marks=[{type:"SH",member:"기둥",pageId:"qa-sh-floor1",reboundMean:32,angle:0,reboundHits:Array.from({length:20},(_,i)=>30.95+i*.1)},{type:"SH",member:"보",pageId:"qa-sh-floor2",reboundMean:35,angle:0},{type:"SH",member:"벽체",pageId:"qa-sh-floor1",reboundMean:36,angle:0}];
+       site.marks=[{type:"SH",member:"기둥",pageId:"qa-sh-floor1",reboundMean:32,angle:0,reboundHits:Array.from({length:20},(_,i)=>30.95+i*.1)},{type:"SH",member:"보",pageId:"qa-sh-floor2",reboundMean:35,angle:-90},{type:"SH",member:"벽체",pageId:"qa-sh-floor1",reboundMean:36,angle:45}];
        const before=JSON.stringify(site.marks);
        window.alert=m=>alerts.push(String(m));URL.createObjectURL=function(blob){if(blob?.type?.includes("spreadsheetml"))output=blob;return oldURL.call(this,blob)};HTMLAnchorElement.prototype.click=function(){if(!this.download?.endsWith(".xlsx"))return oldClick.call(this)};
        document.getElementById("shExcel").click();for(let i=0;i<160&&!output;i++)await new Promise(r=>setTimeout(r,100));if(!output)return {error:"no XLSX generated",alerts};
@@ -791,10 +791,10 @@ async function check(mod,width,height){
        const floorSheet=async name=>{const e=[...wb.getElementsByTagNameNS(ns,"sheet")].find(s=>s.getAttribute("name")===name),rel=[...rels.documentElement.children].find(x=>x.getAttribute("Id")===e.getAttributeNS(rn,"id"));return read("xl/"+rel.getAttribute("Target"))};
        const a=await floorSheet("지상1층"),b=await floorSheet("지상2층");
        const textCell=(doc,r)=>cell(doc,r)?.textContent;
-       const truncated=val(raw,"B2")==="30"&&formula(raw,"B2")==="TRUNC(30.95,0)"&&val(a,"C7")==="30"&&formula(a,"C7")==="TRUNC('조사값'!B2,0)";
+       const truncated=val(raw,"B11")==="30"&&formula(raw,"B11")==="TRUNC(30.95,0)"&&val(a,"C7")==="30"&&formula(a,"C7")==="TRUNC('조사값'!B11,0)";
        const age=val(a,"Q2")==="2300"&&val(a,"L7")==="0.64"&&val(a,"L11")==="0.64"&&val(b,"L7")==="0.64";
-       const grouped=textCell(a,"B7").includes("SH-1")&&textCell(a,"B11").includes("SH-3")&&textCell(b,"B7").includes("SH-2");
-       const safe=textCell(b,"Q7").includes("비교용 가상")&&textCell(b,"P7")==="-"&&JSON.stringify(site.marks)===before;
+       const grouped=textCell(a,"B7").includes("SH-2")&&textCell(a,"B11").includes("SH-3")&&textCell(b,"B7").includes("SH-1")&&[...wb.getElementsByTagNameNS(ns,"sheet")].slice(-2).map(e=>e.getAttribute("name")).join("|")==="지상2층|지상1층";
+       const safe=textCell(b,"Q7")==="수직타격"&&textCell(a,"Q7")==="수평타격"&&textCell(a,"Q11")==="대각타격"&&textCell(raw,"A6").includes("비교용 가상")&&textCell(b,"P7")==="-"&&JSON.stringify(site.marks)===before&&[a,b].every(d=>d.getElementsByTagNameNS(ns,"sheetView")[0].getAttribute("view")==="pageBreakPreview");
        const styleValid=[a,b].every(d=>[...d.getElementsByTagNameNS(ns,"c")].every(c=>Number(c.getAttribute("s"))<xfs.children.length));
        return {first:val(sheet,"O2"),second:val(sheet,"O3"),formula:formula(sheet,"O3"),hidden:fmt?.getAttribute("formatCode"),different:fmtOf(c2)!==fmtOf(c3),truncated,age,grouped,safe,styleValid};
       }catch(e){return {error:String(e),alerts}}finally{site.marks=oldMarks;site.pages=oldPages;site.shCompletionDate=oldDate;site.shAgeMode=oldMode;site.shAgeDays=oldDays;window.alert=oldAlert;URL.createObjectURL=oldURL;HTMLAnchorElement.prototype.click=oldClick;}
@@ -943,7 +943,7 @@ async function checkThemes(width,height){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-258"&&
+    c.dataset.sarchSceneVersion===t+"-259"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{

@@ -502,3 +502,6 @@ ok(rank257('옥탑층')>rank257('옥상')&&rank257('옥상')>rank257('지상10�
 const sh258=read('schmidt/index.html');
 ok(sh258.includes('id="shAgeMode"')&&sh258.includes('id="shAgeDays"')&&sh258.includes('site.shCompletionDate'),'SH age selector retains existing stored date');
 ok(sh258.includes('sh258AppendFloorSheets(files,marks,all,age,a,site,today())')&&sh258.includes('TRUNC('),'SH floor sheets link integer rebound values');
+
+const sh259=read('schmidt/index.html');
+ok(sh259.includes('view="pageBreakPreview"')&&sh259.includes('let marks=sh259SortedMarks(site)')&&sh259.includes("values['Q'+b]=sh259Direction(ang)"),'SH floor preview and stable descending export order');

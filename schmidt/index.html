@@ -400,6 +400,10 @@ function hideRepeatedDesignStrength(files,summary,count){
 
 // v258: reconstruct only the supplied printable B:Q form, without private sample records,
 // hidden sample sheets, external links, or helper cells. Append to the existing OOXML package.
+// v259: stable export-only ordering, independent of field collection order.
+function sh259FloorRank(value){const n=String(value||'').replace(/\s+/g,'');if(/^옥탑(?:층)?$/.test(n))return 2000000;if(/^(옥상(?:층)?|RF|ROOF)$/i.test(n))return 1000000;let m=n.match(/^(?:지하|B)(\d+)(?:층|F)?$/i);if(m)return -Number(m[1]);m=n.match(/^(?:지상)?(\d+)(?:층|F)$/i);return m?Number(m[1]):-Infinity}
+function sh259SortedMarks(site){const rank=m=>sh259FloorRank(site.pages.find(p=>p.id===m.pageId)?.name);return site.marks.filter(m=>m.type==='SH').map((m,i)=>({m,i})).sort((a,b)=>rank(a.m)===rank(b.m)?a.i-b.i:rank(a.m)>rank(b.m)?-1:1).map(x=>x.m)}
+function sh259Direction(angle){const a=Math.abs(Number(angle));return a===0?'수평타격':a===90?'수직타격':'대각타격'}
 function sh258AppendFloorSheets(files,marks,all,age,alpha,site,day){
  const get=path=>{const f=files.find(x=>x[0]===path);if(!f)throw Error('엑셀 구성 없음: '+path);return xml(typeof f[1]==='string'?f[1]:new TextDecoder().decode(f[1]))};
  const put=(path,d)=>{const value=typeof d==='string'?d:new XMLSerializer().serializeToString(d),f=files.find(x=>x[0]===path);if(f)f[1]=value;else files.push([path,value])};
@@ -442,7 +446,7 @@ function sh258AppendFloorSheets(files,marks,all,age,alpha,site,day){
    values['N'+b]=F("'조사값 정리'!$O$2",24);values['O'+b]=F('ROUND((M'+b+'+M'+(b+2)+')/2,1)',calc.h9);strength.push(calc.h9);
    const grade=calc.h9>=24?'a':calc.h9>=.85*24?'c':calc.h9>=.7*24?'d':'e';
    values['P'+b]=real?F('IF(O'+b+'>=N'+b+',"a",IF(O'+b+'>=0.85*N'+b+',"c",IF(O'+b+'>=0.7*N'+b+',"d","e")))',grade):'-';
-   values['Q'+b]=(ang===0?'수평타격':(ang>0?'+':'')+ang+'° 타격')+(real?'':'\n비교용 가상 타격값');
+   values['Q'+b]=sh259Direction(ang);
   });
   const foot=7+indices.length*4;merge.push('B'+foot+':M'+foot,'N'+foot+':Q'+foot,'Q'+(foot+1)+':Q'+(foot+4));for(let j=1;j<=4;j++)merge.push('B'+(foot+j)+':P'+(foot+j));
   values['B'+foot]='전체 추정압축강도 평균';values['N'+foot]=F('AVERAGE('+indices.map((_,i)=>'O'+(7+i*4)).join(',')+')',strength.reduce((a,b)=>a+b,0)/strength.length);
@@ -450,7 +454,7 @@ function sh258AppendFloorSheets(files,marks,all,age,alpha,site,day){
   values['B'+(foot+2)]='Ro : 기준경도 (R + ΔR), Fc = -18.0 + 1.27ㆍRo(일본재료학회), Fc = (7.3Ro+100)×0.098(일본건축학회)';
   values['B'+(foot+3)]='an : 시험시의 재령에 의한 강도 보정값';values['B'+(foot+4)]='F : 추정강도 (Fc × an)';
   let rows='';for(let n=2;n<=foot+4;n++){const ix=n<=6?n-2:n<foot?5+(n-7)%4:9+n-foot,height=n<=6?[21,29.25,17.25,28.5,16.5][ix]:n===foot+4?23.25:26.25;rows+='<row r="'+n+'" ht="'+height+'" customHeight="1">'+[...cols].map((c,i)=>{const address=c+n,v=values[address],sty=styleIds[matrix[ix][i]],tag='<c r="'+address+'" s="'+sty+'"';if(v===undefined)return tag+'/>';if(typeof v==='number')return tag+'><v>'+v+'</v></c>';if(typeof v==='object')return tag+(typeof v.result==='string'?' t="str"':'')+'><f>'+esc(v.formula)+'</f><v>'+esc(v.result)+'</v></c>';return tag+' t="inlineStr"><is><t xml:space="preserve">'+esc(v)+'</t></is></c>'}).join('')+'</row>'}
-  const sheetXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="'+ns+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="B2:Q'+(foot+4)+'"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetFormatPr defaultColWidth="9" defaultRowHeight="15.75"/><cols>'+widths.map((w,i)=>'<col min="'+(i+2)+'" max="'+(i+2)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+rows+'</sheetData><mergeCells count="'+merge.length+'">'+merge.map(x=>'<mergeCell ref="'+x+'"/>').join('')+'</mergeCells><pageMargins left="0.25" right="0.25" top="0.75" bottom="0.75" header="0.3" footer="0.3"/><pageSetup paperSize="9" fitToWidth="1" fitToHeight="0" orientation="portrait"/></worksheet>';
+  const sheetXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="'+ns+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="B2:Q'+(foot+4)+'"/><sheetViews><sheetView showGridLines="0" view="pageBreakPreview" zoomScale="85" zoomScaleSheetLayoutView="85" workbookViewId="0"/></sheetViews><sheetFormatPr defaultColWidth="9" defaultRowHeight="15.75"/><cols>'+widths.map((w,i)=>'<col min="'+(i+2)+'" max="'+(i+2)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+rows+'</sheetData><mergeCells count="'+merge.length+'">'+merge.map(x=>'<mergeCell ref="'+x+'"/>').join('')+'</mergeCells><pageMargins left="0.25" right="0.25" top="0.75" bottom="0.75" header="0.3" footer="0.3"/><pageSetup paperSize="9" fitToWidth="1" fitToHeight="0" orientation="portrait"/></worksheet>';
   const path='xl/worksheets/sheet'+(++part)+'.xml',rid='rIdSarchFloor'+part,el=wb.createElementNS(ns,'sheet');el.setAttribute('name',name);el.setAttribute('sheetId',String(++sid));el.setAttributeNS(rn,'r:id',rid);let local=sheets.children.length;sheets.appendChild(el);
   const rel=rels.createElementNS(pn,'Relationship');rel.setAttribute('Id',rid);rel.setAttribute('Type',rn+'/worksheet');rel.setAttribute('Target','worksheets/sheet'+part+'.xml');rels.documentElement.appendChild(rel);
   const ct=types.createElementNS(tn,'Override');ct.setAttribute('PartName','/'+path);ct.setAttribute('ContentType','application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml');types.documentElement.appendChild(ct);
@@ -460,7 +464,7 @@ function sh258AppendFloorSheets(files,marks,all,age,alpha,site,day){
  put('xl/workbook.xml',wb);put('xl/_rels/workbook.xml.rels',rels);put('[Content_Types].xml',types);
 }
 
-async function output(){if(typeof site==='undefined'||!site)return alert('현장을 선택하세요.');let age=sh258Age(site),a=age===null?null:factor(age);if(a===null)return alert('콘크리트 타설일 또는 재령 일수(4일 이상)를 확인하세요.');let marks=site.marks.filter(m=>m.type==='SH');if(!marks.length)return alert('SH 조사 데이터가 없습니다.');if(marks.some(m=>m.reboundMean===null||m.reboundMean===undefined||m.reboundMean===''))return alert('모든 SH 조사 위치에 평균 반발경도 R을 입력하세요.');if(marks.length>8)return alert('현재 원본 샘플에는 차트가 포함된 SH 양식이 8개입니다. 원본 양식을 변형하지 않도록 8개 초과 출력은 이번 버전에서 차단했습니다.');try{btn.disabled=true;btn.textContent='원본 양식에 입력 중…';let files=await unzip(bytesFrom64(template64)),idx=files.findIndex(x=>x[0]==='xl/worksheets/sheet3.xml');if(idx<0)throw Error('원본 신규 시트를 찾지 못했습니다.');let doc=xml(new TextDecoder().decode(files[idx][1]));let all=[];for(let i=0;i<8;i++){let base=1+i*9,m=marks[i];if(!m)continue;let mean=Number(m.reboundMean);if(!Number.isFinite(mean)||mean<8||mean>90)throw Error(`SH-${i+1} 평균 반발경도 값이 올바르지 않습니다.`);let floor=site.pages.find(p=>p.id===m.pageId)?.name||'미지정';let angle=Number(m.angle||0);let raw=Array.isArray(m.reboundHits)?m.reboundHits:[],provided=raw.filter(v=>v!==null&&v!==undefined&&v!==''),real=provided.length===20&&raw.length===20&&raw.every(v=>Number.isFinite(Number(v)));if(provided.length&&!real)throw Error(`SH-${i+1} 실측 타격값 20개를 확인하세요.`);let values=real?raw.map(Number):hits(mean,i),vals=values.map(Math.trunc);all.push(vals);setCell(doc,`A${base+1}`,m.member);setCell(doc,`A${base+2}`,`SH-${i+1}`);setCell(doc,`A${base+3}`,floor);setCell(doc,`A${base+4}`,i%2?'단부':'중앙부');setCell(doc,`A${base+5}`,real?'부재번호 작성 필요':'비교용 가상 타격값');setCell(doc,`B${base+6}`,angle);setCell(doc,`B${base+7}`,mean);setCell(doc,`B${base+8}`,a);let calc=calcOriginal(angle,mean,a);cacheFormula(doc,`D${base+6}`,calc.d);cacheFormula(doc,`C${base+7}`,calc.d);cacheFormula(doc,`E${base+7}`,calc.e);cacheFormula(doc,`H${base+6}`,calc.h7);cacheFormula(doc,`H${base+7}`,calc.h8);cacheFormula(doc,`H${base+8}`,calc.h9);for(let j=0;j<20;j++){let col='BCDE'[Math.floor(j/5)],row=base+1+j%5;setLinkedFormula(doc,`${col}${row}`,`TRUNC(${values[j]},0)`,vals[j])}}
+async function output(){if(typeof site==='undefined'||!site)return alert('현장을 선택하세요.');let age=sh258Age(site),a=age===null?null:factor(age);if(a===null)return alert('콘크리트 타설일 또는 재령 일수(4일 이상)를 확인하세요.');let marks=sh259SortedMarks(site);if(!marks.length)return alert('SH 조사 데이터가 없습니다.');if(marks.some(m=>m.reboundMean===null||m.reboundMean===undefined||m.reboundMean===''))return alert('모든 SH 조사 위치에 평균 반발경도 R을 입력하세요.');if(marks.length>8)return alert('현재 원본 샘플에는 차트가 포함된 SH 양식이 8개입니다. 원본 양식을 변형하지 않도록 8개 초과 출력은 이번 버전에서 차단했습니다.');try{btn.disabled=true;btn.textContent='원본 양식에 입력 중…';let files=await unzip(bytesFrom64(template64)),idx=files.findIndex(x=>x[0]==='xl/worksheets/sheet3.xml');if(idx<0)throw Error('원본 신규 시트를 찾지 못했습니다.');let doc=xml(new TextDecoder().decode(files[idx][1]));let all=[];for(let i=0;i<8;i++){let base=1+i*9,m=marks[i];if(!m)continue;let mean=Number(m.reboundMean);if(!Number.isFinite(mean)||mean<8||mean>90)throw Error(`SH-${i+1} 평균 반발경도 값이 올바르지 않습니다.`);let floor=site.pages.find(p=>p.id===m.pageId)?.name||'미지정';let angle=Number(m.angle||0);let raw=Array.isArray(m.reboundHits)?m.reboundHits:[],provided=raw.filter(v=>v!==null&&v!==undefined&&v!==''),real=provided.length===20&&raw.length===20&&raw.every(v=>Number.isFinite(Number(v)));if(provided.length&&!real)throw Error(`SH-${i+1} 실측 타격값 20개를 확인하세요.`);let values=real?raw.map(Number):hits(mean,i),vals=values.map(Math.trunc);all.push(vals);setCell(doc,`A${base+1}`,m.member);setCell(doc,`A${base+2}`,`SH-${i+1}`);setCell(doc,`A${base+3}`,floor);setCell(doc,`A${base+4}`,i%2?'단부':'중앙부');setCell(doc,`A${base+5}`,real?'부재번호 작성 필요':'비교용 가상 타격값');setCell(doc,`B${base+6}`,angle);setCell(doc,`B${base+7}`,mean);setCell(doc,`B${base+8}`,a);let calc=calcOriginal(angle,mean,a);cacheFormula(doc,`D${base+6}`,calc.d);cacheFormula(doc,`C${base+7}`,calc.d);cacheFormula(doc,`E${base+7}`,calc.e);cacheFormula(doc,`H${base+6}`,calc.h7);cacheFormula(doc,`H${base+7}`,calc.h8);cacheFormula(doc,`H${base+8}`,calc.h9);for(let j=0;j<20;j++){let col='BCDE'[Math.floor(j/5)],row=base+1+j%5;setLinkedFormula(doc,`${col}${row}`,`TRUNC(${values[j]},0)`,vals[j])}}
 // Unused SH blocks are hidden, not deleted, to preserve original formulas and formatting.
 if(marks.length<8){const rows=doc.getElementsByTagNameNS(ns,'row');for(let ri=0;ri<rows.length;ri++){let r=Number(rows[ri].getAttribute('r'));if(r>marks.length*9 && r<=72){rows[ri].setAttribute('hidden','1');}}}
 files[idx][1]=new XMLSerializer().serializeToString(doc);
@@ -499,7 +503,7 @@ sh258AppendFloorSheets(files,marks,all,age,a,site,today());
 let blob=await makeZip(files),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=(site.name||'SMETRIC').replace(/[\\/:*?"<>|]/g,'_')+'_슈미트시험일지_원본양식.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);alert(`SH ${marks.length}개 출력 완료 · 재령 ${age}일 · 적용계수 ${a}. 실측 20개가 없는 조사 위치의 타격값은 비교용 가상값으로 표시했습니다.`)}catch(e){console.error(e);alert('원본 양식 출력 오류: '+e.message)}finally{btn.disabled=false;btn.textContent='슈미트 시험일지 Excel (.xlsx)'}}
 btn?.addEventListener('click',output);
 })();
-</script><script id="sm-offline-registration-v40">if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=258',{scope:'./'}).catch(e=>console.warn('SMETRIC offline:',e)));</script>
+</script><script id="sm-offline-registration-v40">if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=259',{scope:'./'}).catch(e=>console.warn('SMETRIC offline:',e)));</script>
 <script id="smetric-v43-unified-script">
 (function(){
 "use strict";
@@ -705,7 +709,7 @@ panel.appendChild(sm52Camera);
  const deck=panel.querySelector('.sm43-deck');if(deck)panel.insertBefore(camera,deck.nextSibling);
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready();
-})();</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=258',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();
+})();</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=259',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();
 $('sm63Rotate').onclick=()=>{if(!site)return;page().rotation=((page().rotation||0)+90)%360;syncUI();draw();save()};
 </script><style id="smetric-v66-update-style">
 #smetric-v66-update{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(16px);z-index:2147483646;max-width:min(90vw,370px);padding:9px 14px;border-radius:11px;background:rgba(24,47,63,.91);color:#e9fff5;box-shadow:0 6px 24px rgba(0,0,0,.16);font:500 12px/1.5 system-ui,sans-serif;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s,transform .3s}
@@ -716,21 +720,21 @@ const BASE='/SEOB/';let shown=false;let running=false;
 function toast(message){if(shown)return;shown=true;let el=document.getElementById('smetric-v66-update');if(!el){el=document.createElement('div');el.id='smetric-v66-update';el.setAttribute('role','status');el.setAttribute('aria-live','polite');document.body.appendChild(el)}el.textContent=message;requestAnimationFrame(()=>el.classList.add('visible'));setTimeout(()=>{el.classList.remove('visible');setTimeout(()=>el.remove(),350)},4500)}
 function status(worker){return new Promise(resolve=>{if(!worker)return resolve(null);const ch=new MessageChannel();let timer=setTimeout(()=>resolve(null),4500);ch.port1.onmessage=e=>{clearTimeout(timer);resolve(e.data)};try{worker.postMessage({type:'SMETRIC_OFFLINE_STATUS'},[ch.port2])}catch(e){clearTimeout(timer);resolve(null)}})}
 async function run(){if(running||!navigator.onLine)return;running=true;try{
- const reg=await navigator.serviceWorker.register(BASE+'seob-sw.js?v=258',{scope:BASE,updateViaCache:'none'});
+ const reg=await navigator.serviceWorker.register(BASE+'seob-sw.js?v=259',{scope:BASE,updateViaCache:'none'});
  await reg.update();
  // New worker may be installing; only report success after it has activated and cached all files.
  let worker=reg.active;if(reg.installing){await new Promise(resolve=>{const w=reg.installing;const timeout=setTimeout(resolve,18000);w.addEventListener('statechange',()=>{if(w.state==='activated'||w.state==='redundant'){clearTimeout(timeout);resolve()}})});worker=reg.active}
  if(reg.waiting){worker=reg.waiting}
  const result=await status(worker);
- if(result&&result.version==='v258'&&result.ready&&worker===reg.active){
+ if(result&&result.version==='v259'&&result.ready&&worker===reg.active){
    // Also refresh per-module registrations; they have their own offline scopes.
    const regs=await navigator.serviceWorker.getRegistrations();
    const locals=regs.filter(r=>r.scope!==reg.scope&&r.scope.startsWith(reg.scope)&&/\/(survey|drawing|schmidt|tilt)\/$/.test(r.scope));
    await Promise.allSettled(locals.map(r=>r.update()));
    const checks=await Promise.all(locals.map(r=>status(r.active)));
-   if(!checks.every(x=>x?.ready&&x.version==='v258'))return;
-   let previous=null;try{previous=localStorage.getItem('sarch-offline-ready-release');localStorage.setItem('sarch-offline-ready-release','258')}catch(e){}
-   if(previous&&Number(previous)<258)toast('✓ S:ARCH v258 오프라인 업데이트 준비 완료');
+   if(!checks.every(x=>x?.ready&&x.version==='v259'))return;
+   let previous=null;try{previous=localStorage.getItem('sarch-offline-ready-release');localStorage.setItem('sarch-offline-ready-release','259')}catch(e){}
+   if(previous&&Number(previous)<259)toast('✓ S:ARCH v259 오프라인 업데이트 준비 완료');
    
  }
 }catch(e){console.warn('SMETRIC v66 update:',e)}finally{running=false}}
@@ -794,4 +798,4 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)run()});
 <script defer src="../sarch-workspace-v142.js?v=161"></script>
 <link rel="stylesheet" href="../sarch-shell-v145.css?v=147">
 <script defer src="../sarch-shell-v145.js?v=145"></script>
-<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=258"><script defer src="../sarch-theme-v214.js?v=258"></script></body></html>
+<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=259"><script defer src="../sarch-theme-v214.js?v=259"></script></body></html>
