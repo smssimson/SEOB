@@ -511,3 +511,6 @@ ok(sh260.includes('실측 시험성과로 사용할 수 없습니다.')&&sh260.i
 
 const sh263=read('schmidt/index.html');
 ok(sh263.includes("N3:site.shAgeMode==='days'?F('N2-Q2',serial(day)-age):serial(site.shCompletionDate)")&&sh263.includes('age=sh258Age(site,day)'), 'SH inferred casting date from inspection date and age, original date mode preserved');
+
+const sh264=read('schmidt/index.html');
+ok(sh264.includes('id="sketchNew">✏️ 스케치')&&!sh264.includes('id="sketchEdit"')&&sh264.includes('snapshot();page().image=src;sketchTarget=null')&&sh264.includes('page()?.id!==sketchTarget.pageId'), 'SH unified sketch edits selected floor without adding pages');

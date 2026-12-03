@@ -774,6 +774,29 @@ async function check(mod,width,height){
   }
 
   if(mod==="schmidt"&&width===1280){
+    const sketchResult=await page.evaluate(async()=>{
+      const previous={pages:site.pages,marks:site.marks,active:site.active,selected,undo:undoStack.slice(),expandedGroup};
+      const wait=ms=>new Promise(r=>setTimeout(r,ms));
+      try{
+        const first={id:"qa-sketch-1",name:"지상2층",image:null},third={id:"qa-sketch-3",name:"지상3층",image:null};
+        site.pages=[first,third];site.active=1;
+        site.marks=[{id:"qa-sketch-mark",groupId:"qa-sketch-group",pageId:third.id,type:"SH",member:"보",x:100,y:200,photos:[],reboundMean:35}];selected=null;expandedGroup=null;
+        syncUI();loadPage();
+        const marksBefore=JSON.stringify(site.marks),open=()=>document.getElementById("sketchNew").click(),saveSketch=()=>document.getElementById("sketchSave").click();
+        const modal=document.getElementById("sketchModal");
+        open();const blankOpen=modal.classList.contains("open")&&sc.width===1600&&sc.height===1100;
+        strokes.push({tool:"pen",color:"#000000",width:12,pts:[{x:50,y:50},{x:300,y:50}]});sketchDraw();saveSketch();
+        const firstSave=site.pages.length===2&&site.active===1&&third.name==="지상3층"&&third.image?.startsWith("data:image/jpeg")&&first.image===null&&JSON.stringify(site.marks)===marksBefore;
+        const previousImage=third.image;
+        open();for(let i=0;i<80&&!modal.classList.contains("open");i++)await wait(25);
+        const reopen=modal.classList.contains("open")&&!!sketchBase&&sc.width===1600&&sc.height===1100;
+        strokes.push({tool:"pen",color:"#000000",width:12,pts:[{x:50,y:100},{x:300,y:100}]});sketchDraw();saveSketch();
+        const editSave=site.pages.length===2&&site.active===1&&third.image!==previousImage&&first.image===null&&JSON.stringify(site.marks)===marksBefore;
+        const single=!document.getElementById("sketchEdit")&&document.getElementById("sketchNew").textContent.includes("스케치");
+        return {blankOpen,firstSave,reopen,editSave,single};
+      }finally{document.getElementById("sketchClose").click();site.pages=previous.pages;site.marks=previous.marks;site.active=previous.active;selected=previous.selected;expandedGroup=previous.expandedGroup;undoStack=previous.undo;document.getElementById("undo").disabled=!undoStack.length;syncUI();loadPage();save();}
+    });
+    report(id,"SH single sketch creates and edits only the selected floor",Object.values(sketchResult).every(Boolean),JSON.stringify(sketchResult));
     const result=await page.evaluate(async()=>{
       const oldMarks=site.marks,oldPages=site.pages,oldDate=site.shCompletionDate,oldMode=site.shAgeMode,oldDays=site.shAgeDays,oldAlert=window.alert,oldURL=URL.createObjectURL,oldClick=HTMLAnchorElement.prototype.click;
       let output=null;const alerts=[];
@@ -943,7 +966,7 @@ async function checkThemes(width,height){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-263"&&
+    c.dataset.sarchSceneVersion===t+"-264"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{
