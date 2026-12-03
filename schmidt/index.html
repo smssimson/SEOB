@@ -404,6 +404,23 @@ function hideRepeatedDesignStrength(files,summary,count){
 function sh259FloorRank(value){const n=String(value||'').replace(/\s+/g,'');if(/^옥탑(?:층)?$/.test(n))return 2000000;if(/^(옥상(?:층)?|RF|ROOF)$/i.test(n))return 1000000;let m=n.match(/^(?:지하|B)(\d+)(?:층|F)?$/i);if(m)return -Number(m[1]);m=n.match(/^(?:지상)?(\d+)(?:층|F)$/i);return m?Number(m[1]):-Infinity}
 function sh259SortedMarks(site){const rank=m=>sh259FloorRank(site.pages.find(p=>p.id===m.pageId)?.name);return site.marks.filter(m=>m.type==='SH').map((m,i)=>({m,i})).sort((a,b)=>rank(a.m)===rank(b.m)?a.i-b.i:rank(a.m)>rank(b.m)?-1:1).map(x=>x.m)}
 function sh259Direction(angle){const a=Math.abs(Number(angle));return a===0?'수평타격':a===90?'수직타격':'대각타격'}
+function sh261RealHits(m){return Array.isArray(m.reboundHits)&&m.reboundHits.length===20&&m.reboundHits.every(v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v)))}
+function sh261Warning(ids){return ids.length?'※ '+ids.join(', ')+'의 타격값은 모의값(실측값 아님)입니다. 실측 시험성과로 사용할 수 없습니다.':''}
+function sh261SummaryWarning(doc,marks){
+ const note=sh261Warning(marks.map((m,i)=>sh261RealHits(m)?null:'SH-'+(i+1)).filter(Boolean));if(!note)return;
+ const root=doc.documentElement,child=name=>[...root.children].find(e=>e.localName===name);
+ const colNum=ref=>[...(String(ref).match(/^[A-Z]+/)||[''])[0]].reduce((n,c)=>n*26+c.charCodeAt(0)-64,0);
+ const colName=n=>{let s='';for(;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s};
+ const dim=child('dimension'),oldEnd=dim?.getAttribute('ref')?.split(':').pop()||'O9';
+ const max=Math.max(15,colNum(oldEnd),...[...doc.getElementsByTagNameNS(ns,'c')].map(c=>colNum(c.getAttribute('r'))),...[...doc.getElementsByTagNameNS(ns,'mergeCell')].map(c=>colNum(c.getAttribute('ref').split(':').pop())));
+ const col=colName(max+2),row=[...doc.getElementsByTagNameNS(ns,'row')].find(r=>r.getAttribute('r')==='2');
+ if(!row)throw Error('조사값 정리 행 없음');
+ const c=doc.createElementNS(ns,'c');c.setAttribute('r',col+'2');row.appendChild(c);setCell(doc,col+'2',note);row.removeAttribute('spans');
+ if(dim){const start=dim.getAttribute('ref').split(':')[0];dim.setAttribute('ref',start+':'+col+Math.max(2,Number(oldEnd.match(/\d+$/)?.[0])||9))}
+ let hf=child('headerFooter');if(!hf){hf=doc.createElementNS(ns,'headerFooter');const after=new Set(['rowBreaks','colBreaks','customProperties','cellWatches','ignoredErrors','smartTags','drawing','legacyDrawing','legacyDrawingHF','picture','oleObjects','controls','webPublishItems','tableParts','extLst']);root.insertBefore(hf,[...root.children].find(e=>after.has(e.localName))||null)}
+ let footer=[...hf.children].find(e=>e.localName==='oddFooter');if(!footer){footer=doc.createElementNS(ns,'oddFooter');hf.insertBefore(footer,[...hf.children].find(e=>['evenHeader','evenFooter','firstHeader','firstFooter'].includes(e.localName))||null)}
+ footer.textContent+=(footer.textContent?'\n':'')+'&C&8'+note;
+}
 function sh258AppendFloorSheets(files,marks,all,age,alpha,site,day){
  const get=path=>{const f=files.find(x=>x[0]===path);if(!f)throw Error('엑셀 구성 없음: '+path);return xml(typeof f[1]==='string'?f[1]:new TextDecoder().decode(f[1]))};
  const put=(path,d)=>{const value=typeof d==='string'?d:new XMLSerializer().serializeToString(d),f=files.find(x=>x[0]===path);if(f)f[1]=value;else files.push([path,value])};
@@ -420,6 +437,7 @@ function sh258AppendFloorSheets(files,marks,all,age,alpha,site,day){
  for(const [k,v] of Object.entries({176:'0.0_);[Red]\\(0.0\\)',177:'0.00_);[Red]\\(0.00\\)',179:'0_);[Red]\\(0\\)',180:'0.0_ ',181:'0_ '})){nf[k]=nextFmt++;append(formats,'<numFmt numFmtId="'+nf[k]+'" formatCode="'+esc(v)+'"/>')}
  const xf={"73":[20,7,52,176,0,1],"74":[20,7,30,0,0,1],"75":[20,7,54,176,0,1],"76":[7,2,39,181,0,1],"77":[9,2,31,180,0,1],"78":[9,2,35,180,0,1],"79":[7,2,1,181,0,1],"80":[9,2,3,180,0,1],"81":[7,2,9,180,0,1],"82":[9,2,9,180,0,1],"83":[7,2,26,181,0,1],"84":[9,2,28,180,0,1],"85":[9,2,27,180,0,1],"150":[19,8,44,0,0,1],"151":[19,8,40,0,0,1],"152":[19,8,41,0,0,1],"153":[9,2,36,0,1,1],"154":[9,2,34,0,1,1],"155":[9,0,59,179,0,0],"156":[9,0,60,0,0,0],"157":[9,0,61,0,0,0],"161":[9,2,29,0,1,1],"162":[9,2,0,0,1,1],"163":[9,2,37,0,1,1],"164":[9,2,38,0,1,1],"167":[9,2,9,176,0,1],"173":[19,2,33,0,0,1],"174":[19,2,24,0,0,1],"175":[19,2,25,0,0,1],"176":[9,2,35,176,0,1],"177":[9,2,27,176,0,1],"181":[9,2,35,176,0,1],"183":[9,2,35,180,0,1],"184":[9,2,9,0,0,1],"185":[9,2,27,0,0,1],"186":[9,2,35,0,0,1],"187":[9,2,57,0,0,1],"188":[9,2,70,0,0,1],"189":[9,2,58,0,0,1],"194":[22,8,42,176,0,1],"195":[22,8,40,176,0,1],"196":[22,8,43,176,0,1],"223":[7,9,35,0,0,1],"224":[7,9,9,0,0,1],"225":[7,9,57,0,0,1],"226":[7,9,58,0,0,1],"237":[7,2,52,14,0,1],"238":[7,2,47,14,0,1],"239":[20,7,53,176,0,1],"240":[20,7,50,176,0,1],"241":[7,2,48,0,0,1],"242":[7,2,51,0,0,1],"243":[16,8,45,0,0,1],"244":[16,8,46,0,0,1],"245":[16,8,47,0,0,1],"246":[7,9,35,176,0,1],"247":[7,9,27,176,0,1],"248":[7,9,33,0,0,1],"249":[7,9,24,0,0,1],"250":[7,9,31,0,0,1],"251":[7,9,34,0,0,1],"252":[7,9,32,0,0,1],"253":[7,9,3,0,0,1],"254":[7,9,0,0,0,1],"255":[7,9,17,0,0,1],"256":[7,9,9,176,0,1],"257":[7,9,31,176,0,1],"258":[7,9,3,176,0,1],"259":[21,6,49,0,0,1],"260":[21,6,50,0,0,1],"261":[21,6,51,0,0,1],"262":[7,2,54,0,0,1],"263":[7,2,56,0,0,1],"266":[7,6,54,0,0,1],"267":[7,6,55,0,0,1],"268":[7,2,54,14,0,1],"269":[7,2,55,14,0,1],"270":[7,2,29,0,1,1],"271":[7,2,0,0,1,1],"275":[9,4,35,177,0,1],"276":[9,4,9,177,0,1],"277":[9,4,27,177,0,1],"278":[9,4,31,180,0,1],"279":[9,4,3,180,0,1],"280":[9,4,28,180,0,1]};
  const styleIds={};for(const [k,[font,fill,border,fmt,justify,wrap]] of Object.entries(xf))styleIds[k]=append(child(sr,'cellXfs'),'<xf numFmtId="'+nf[fmt]+'" fontId="'+fontIds[font]+'" fillId="'+fillIds[fill]+'" borderId="'+borderIds[border]+'" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="'+(justify?'justify':'center')+'" vertical="center" wrapText="'+wrap+'"/></xf>');
+ const noteStyle=append(child(sr,'cellXfs'),'<xf numFmtId="0" fontId="'+fontIds[7]+'" fillId="'+fillIds[0]+'" borderId="'+borderIds[0]+'" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>');
  put('xl/styles.xml',styles);
  const matrix=[[243,244,244,244,244,244,244,244,244,244,245,73,237,238,239,241],[74,266,267,267,267,267,267,267,75,262,263,75,268,269,240,242],[259,260,260,260,260,260,260,260,260,260,260,260,260,260,260,261],[248,250,251,251,251,252,246,257,246,246,246,246,246,223,223,225],[249,253,254,254,254,255,256,258,247,247,247,247,256,224,224,226],[173,76,76,76,76,76,176,278,176,77,275,78,181,183,186,187],[174,79,79,79,79,79,167,279,167,80,276,81,184,184,184,188],[174,79,79,79,79,79,167,279,167,80,276,82,184,184,184,188],[175,83,83,83,83,83,177,280,177,84,277,85,185,185,185,189],[150,151,151,151,151,151,151,151,151,151,151,152,194,195,195,196],[153,154,154,154,154,154,154,154,154,154,154,154,154,154,154,155],[270,271,271,271,271,271,271,271,271,271,271,271,271,271,271,156],[161,162,162,162,162,162,162,162,162,162,162,162,162,162,162,156],[163,164,164,164,164,164,164,164,164,164,164,164,164,164,164,157]];
  const cols='BCDEFGHIJKLMNOPQ', widths=[10.75,2.875,2.875,2.875,2.875,2.875,7.625,7.625,7.625,7.625,7.625,8.5,8.625,10.875,7.5,9.375];
@@ -436,7 +454,7 @@ function sh258AppendFloorSheets(files,marks,all,age,alpha,site,day){
   const values={},merge=['B2:L2','N2:O2','P2:P3','Q2:Q3','C3:I3','K3:L3','N3:O3','B4:Q4','B5:B6','C5:G6',...Array.from('HIJKLMNOPQ',c=>c+'5:'+c+'6')];
   Object.assign(values,{B2:'슈미트해머 압축강도 시험일지',M2:'검침일',N2:serial(day),P2:'재령일수',Q2:age,B3:'용역명',C3:site.name||'현장',J3:'측정위치',K3:floor,M3:'타설일',N3:site.shAgeMode==='days'?'일수 직접 입력':serial(site.shCompletionDate),B4:'시 험 결 과',B5:'부재명',C5:'측정반발경도 값',H5:'평균값R',I5:'보정치ΔR',J5:'기준경도\nRo',K5:'압축강도\nFc',L5:'재령계수\nα',M5:'추정압축강도F\n(Mpa)',N5:'기준\n(설계도면)',O5:'추정압축강도 평균F(Mpa)',P5:'판정',Q5:'비고\n(보정내용)'});
   let strength=[];
-  indices.forEach((i,j)=>{const m=marks[i],b=7+j*4,a=1+i*9,mean=Number(m.reboundMean),ang=Number(m.angle||0),calc=calcOriginal(ang,mean,alpha),real=Array.isArray(m.reboundHits)&&m.reboundHits.length===20;for(const c of 'BHIJLNOPQ')merge.push(c+b+':'+c+(b+3));
+  indices.forEach((i,j)=>{const m=marks[i],b=7+j*4,a=1+i*9,mean=Number(m.reboundMean),ang=Number(m.angle||0),calc=calcOriginal(ang,mean,alpha),real=sh261RealHits(m);for(const c of 'BHIJLNOPQ')merge.push(c+b+':'+c+(b+3));
    values['B'+b]=(m.member||'부재 미지정')+'\nSH-'+(i+1);
    for(let hit=0;hit<20;hit++){const target='CDEFG'[hit%5]+(b+Math.floor(hit/5)),source='BCDE'[Math.floor(hit/5)]+(a+1+hit%5);values[target]=F('TRUNC('+ref(source.replace(/\d+$/,''),Number(source.match(/\d+$/)[0]))+',0)',all[i][hit])}
    values['H'+b]=F(ref('B',a+7),mean);values['I'+b]=F(ref('D',a+6),calc.d);values['J'+b]=F('H'+b+'+I'+b,calc.e);
@@ -452,9 +470,10 @@ function sh258AppendFloorSheets(files,marks,all,age,alpha,site,day){
   values['B'+foot]='전체 추정압축강도 평균';values['N'+foot]=F('AVERAGE('+indices.map((_,i)=>'O'+(7+i*4)).join(',')+')',strength.reduce((a,b)=>a+b,0)/strength.length);
   values['B'+(foot+1)]='R : 측정경도 값(반발도合 / 타격회수合 = 평균값), ΔR : 타격회수, 응력상태, 건조상태에 의한 보정';
   values['B'+(foot+2)]='Ro : 기준경도 (R + ΔR), Fc = -18.0 + 1.27ㆍRo(일본재료학회), Fc = (7.3Ro+100)×0.098(일본건축학회)';
-  values['B'+(foot+3)]='an : 시험시의 재령에 의한 강도 보정값';const simulatedIds=indices.filter(i=>!Array.isArray(marks[i].reboundHits)||marks[i].reboundHits.length!==20).map(i=>'SH-'+(i+1));values['B'+(foot+4)]='F : 추정강도 (Fc × an)'+(simulatedIds.length?'\n※ '+simulatedIds.join(', ')+'의 타격값은 모의값(실측값 아님)입니다. 실측 시험성과로 사용할 수 없습니다.':'');
-  let rows='';for(let n=2;n<=foot+4;n++){const ix=n<=6?n-2:n<foot?5+(n-7)%4:9+n-foot,height=n<=6?[21,29.25,17.25,28.5,16.5][ix]:n===foot+4?(simulatedIds.length?52:23.25):26.25;rows+='<row r="'+n+'" ht="'+height+'" customHeight="1">'+[...cols].map((c,i)=>{const address=c+n,v=values[address],sty=styleIds[matrix[ix][i]],tag='<c r="'+address+'" s="'+sty+'"';if(v===undefined)return tag+'/>';if(typeof v==='number')return tag+'><v>'+v+'</v></c>';if(typeof v==='object')return tag+(typeof v.result==='string'?' t="str"':'')+'><f>'+esc(v.formula)+'</f><v>'+esc(v.result)+'</v></c>';return tag+' t="inlineStr"><is><t xml:space="preserve">'+esc(v)+'</t></is></c>'}).join('')+'</row>'}
-  const sheetXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="'+ns+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="B2:Q'+(foot+4)+'"/><sheetViews><sheetView showGridLines="0" view="pageBreakPreview" zoomScale="85" zoomScaleSheetLayoutView="85" workbookViewId="0"/></sheetViews><sheetFormatPr defaultColWidth="9" defaultRowHeight="15.75"/><cols>'+widths.map((w,i)=>'<col min="'+(i+2)+'" max="'+(i+2)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+rows+'</sheetData><mergeCells count="'+merge.length+'">'+merge.map(x=>'<mergeCell ref="'+x+'"/>').join('')+'</mergeCells><pageMargins left="0.25" right="0.25" top="0.75" bottom="0.75" header="0.3" footer="0.3"/><pageSetup paperSize="9" fitToWidth="1" fitToHeight="0" orientation="portrait"/></worksheet>';
+  values['B'+(foot+3)]='an : 시험시의 재령에 의한 강도 보정값';values['B'+(foot+4)]='F : 추정강도 (Fc × an)';
+  const simulatedIds=indices.filter(i=>!sh261RealHits(marks[i])).map(i=>'SH-'+(i+1)),note=sh261Warning(simulatedIds);if(note)merge.push('R7:X10');
+  let rows='';for(let n=2;n<=foot+4;n++){const ix=n<=6?n-2:n<foot?5+(n-7)%4:9+n-foot,height=n<=6?[21,29.25,17.25,28.5,16.5][ix]:n===foot+4?23.25:26.25;rows+='<row r="'+n+'" ht="'+height+'" customHeight="1">'+[...cols].map((c,i)=>{const address=c+n,v=values[address],sty=styleIds[matrix[ix][i]],tag='<c r="'+address+'" s="'+sty+'"';if(v===undefined)return tag+'/>';if(typeof v==='number')return tag+'><v>'+v+'</v></c>';if(typeof v==='object')return tag+(typeof v.result==='string'?' t="str"':'')+'><f>'+esc(v.formula)+'</f><v>'+esc(v.result)+'</v></c>';return tag+' t="inlineStr"><is><t xml:space="preserve">'+esc(v)+'</t></is></c>'}).join('')+(note&&n===7?'<c r="R7" s="'+noteStyle+'" t="inlineStr"><is><t xml:space="preserve">'+esc(note)+'</t></is></c>':'')+'</row>'}
+  const sheetXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="'+ns+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="B2:'+(note?'X':'Q')+(foot+4)+'"/><sheetViews><sheetView showGridLines="0" view="pageBreakPreview" zoomScale="85" zoomScaleSheetLayoutView="85" workbookViewId="0"/></sheetViews><sheetFormatPr defaultColWidth="9" defaultRowHeight="15.75"/><cols>'+widths.map((w,i)=>'<col min="'+(i+2)+'" max="'+(i+2)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+rows+'</sheetData><mergeCells count="'+merge.length+'">'+merge.map(x=>'<mergeCell ref="'+x+'"/>').join('')+'</mergeCells><pageMargins left="0.25" right="0.25" top="0.75" bottom="0.75" header="0.3" footer="0.3"/><pageSetup paperSize="9" fitToWidth="1" fitToHeight="0" orientation="portrait"/>'+(note?'<headerFooter><oddFooter>&amp;C&amp;8'+esc(note)+'</oddFooter></headerFooter>':'')+'</worksheet>';
   const path='xl/worksheets/sheet'+(++part)+'.xml',rid='rIdSarchFloor'+part,el=wb.createElementNS(ns,'sheet');el.setAttribute('name',name);el.setAttribute('sheetId',String(++sid));el.setAttributeNS(rn,'r:id',rid);let local=sheets.children.length;sheets.appendChild(el);
   const rel=rels.createElementNS(pn,'Relationship');rel.setAttribute('Id',rid);rel.setAttribute('Type',rn+'/worksheet');rel.setAttribute('Target','worksheets/sheet'+part+'.xml');rels.documentElement.appendChild(rel);
   const ct=types.createElementNS(tn,'Override');ct.setAttribute('PartName','/'+path);ct.setAttribute('ContentType','application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml');types.documentElement.appendChild(ct);
@@ -477,7 +496,7 @@ for(let i=0;i<8;i++){
  let mean=Number(m.reboundMean),angle=Number(m.angle||0),floor=site.pages.find(p=>p.id===m.pageId)?.name||'미지정',calc=calcOriginal(angle,mean,a);
  let member=m.member||'부재 미지정',loc=i%2?'단부':'중앙부';
  setLinkedFormula(summary,`A${r}`,`'조사값'!A${base+2}`,`SH-${i+1}`);
- setCell(summary,`B${r}`,`${floor} / ${member} / ${loc} / ${Array.isArray(m.reboundHits)&&m.reboundHits.length===20?'부재번호 작성 필요':'비교용 가상 타격값'}`);
+ setCell(summary,`B${r}`,`${floor} / ${member} / ${loc}`);
  setCell(summary,`C${r}`,`${angle>0?'+':''}${angle}˚`);
  setLinkedFormula(summary,`D${r}`,`'조사값'!D${base+6}`,calc.d);
  setLinkedFormula(summary,`E${r}`,`'조사값'!E${base+7}`,calc.e);
@@ -493,6 +512,7 @@ let strengths=marks.map(m=>{let mean=Number(m.reboundMean),angle=Number(m.angle|
 for(let [ref,val] of [['L2',Math.max(...strengths)],['L3',Math.min(...strengths)],['L4',roundExcel(strengths.reduce((x,y)=>x+y,0)/strengths.length,1)]]){
  try{cacheFormula(summary,ref,val)}catch(e){console.warn('통계 수식 캐시',ref,e)}
 }
+sh261SummaryWarning(summary,marks);
 files[si][1]=new XMLSerializer().serializeToString(summary);
 
 // 차트 캐시도 실제 출력 값에 동기화하여 엑셀을 열기 전에도 그래프가 맞게 표시되도록 함
@@ -503,7 +523,7 @@ sh258AppendFloorSheets(files,marks,all,age,a,site,today());
 let blob=await makeZip(files),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=(site.name||'SMETRIC').replace(/[\\/:*?"<>|]/g,'_')+'_슈미트시험일지_원본양식.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);alert(`SH ${marks.length}개 출력 완료 · 재령 ${age}일 · 적용계수 ${a}. 실측 20개가 없는 조사 위치의 타격값은 비교용 가상값으로 표시했습니다.`)}catch(e){console.error(e);alert('원본 양식 출력 오류: '+e.message)}finally{btn.disabled=false;btn.textContent='슈미트 시험일지 Excel (.xlsx)'}}
 btn?.addEventListener('click',output);
 })();
-</script><script id="sm-offline-registration-v40">if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=260',{scope:'./'}).catch(e=>console.warn('SMETRIC offline:',e)));</script>
+</script><script id="sm-offline-registration-v40">if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=261',{scope:'./'}).catch(e=>console.warn('SMETRIC offline:',e)));</script>
 <script id="smetric-v43-unified-script">
 (function(){
 "use strict";
@@ -709,7 +729,7 @@ panel.appendChild(sm52Camera);
  const deck=panel.querySelector('.sm43-deck');if(deck)panel.insertBefore(camera,deck.nextSibling);
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready();
-})();</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=260',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();
+})();</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=261',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();
 $('sm63Rotate').onclick=()=>{if(!site)return;page().rotation=((page().rotation||0)+90)%360;syncUI();draw();save()};
 </script><style id="smetric-v66-update-style">
 #smetric-v66-update{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(16px);z-index:2147483646;max-width:min(90vw,370px);padding:9px 14px;border-radius:11px;background:rgba(24,47,63,.91);color:#e9fff5;box-shadow:0 6px 24px rgba(0,0,0,.16);font:500 12px/1.5 system-ui,sans-serif;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s,transform .3s}
@@ -720,21 +740,21 @@ const BASE='/SEOB/';let shown=false;let running=false;
 function toast(message){if(shown)return;shown=true;let el=document.getElementById('smetric-v66-update');if(!el){el=document.createElement('div');el.id='smetric-v66-update';el.setAttribute('role','status');el.setAttribute('aria-live','polite');document.body.appendChild(el)}el.textContent=message;requestAnimationFrame(()=>el.classList.add('visible'));setTimeout(()=>{el.classList.remove('visible');setTimeout(()=>el.remove(),350)},4500)}
 function status(worker){return new Promise(resolve=>{if(!worker)return resolve(null);const ch=new MessageChannel();let timer=setTimeout(()=>resolve(null),4500);ch.port1.onmessage=e=>{clearTimeout(timer);resolve(e.data)};try{worker.postMessage({type:'SMETRIC_OFFLINE_STATUS'},[ch.port2])}catch(e){clearTimeout(timer);resolve(null)}})}
 async function run(){if(running||!navigator.onLine)return;running=true;try{
- const reg=await navigator.serviceWorker.register(BASE+'seob-sw.js?v=260',{scope:BASE,updateViaCache:'none'});
+ const reg=await navigator.serviceWorker.register(BASE+'seob-sw.js?v=261',{scope:BASE,updateViaCache:'none'});
  await reg.update();
  // New worker may be installing; only report success after it has activated and cached all files.
  let worker=reg.active;if(reg.installing){await new Promise(resolve=>{const w=reg.installing;const timeout=setTimeout(resolve,18000);w.addEventListener('statechange',()=>{if(w.state==='activated'||w.state==='redundant'){clearTimeout(timeout);resolve()}})});worker=reg.active}
  if(reg.waiting){worker=reg.waiting}
  const result=await status(worker);
- if(result&&result.version==='v260'&&result.ready&&worker===reg.active){
+ if(result&&result.version==='v261'&&result.ready&&worker===reg.active){
    // Also refresh per-module registrations; they have their own offline scopes.
    const regs=await navigator.serviceWorker.getRegistrations();
    const locals=regs.filter(r=>r.scope!==reg.scope&&r.scope.startsWith(reg.scope)&&/\/(survey|drawing|schmidt|tilt)\/$/.test(r.scope));
    await Promise.allSettled(locals.map(r=>r.update()));
    const checks=await Promise.all(locals.map(r=>status(r.active)));
-   if(!checks.every(x=>x?.ready&&x.version==='v260'))return;
-   let previous=null;try{previous=localStorage.getItem('sarch-offline-ready-release');localStorage.setItem('sarch-offline-ready-release','260')}catch(e){}
-   if(previous&&Number(previous)<260)toast('✓ S:ARCH v260 오프라인 업데이트 준비 완료');
+   if(!checks.every(x=>x?.ready&&x.version==='v261'))return;
+   let previous=null;try{previous=localStorage.getItem('sarch-offline-ready-release');localStorage.setItem('sarch-offline-ready-release','261')}catch(e){}
+   if(previous&&Number(previous)<261)toast('✓ S:ARCH v261 오프라인 업데이트 준비 완료');
    
  }
 }catch(e){console.warn('SMETRIC v66 update:',e)}finally{running=false}}
@@ -798,4 +818,4 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)run()});
 <script defer src="../sarch-workspace-v142.js?v=161"></script>
 <link rel="stylesheet" href="../sarch-shell-v145.css?v=147">
 <script defer src="../sarch-shell-v145.js?v=145"></script>
-<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=260"><script defer src="../sarch-theme-v214.js?v=260"></script></body></html>
+<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=261"><script defer src="../sarch-theme-v214.js?v=261"></script></body></html>

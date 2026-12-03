@@ -507,4 +507,4 @@ const sh259=read('schmidt/index.html');
 ok(sh259.includes('view="pageBreakPreview"')&&sh259.includes('let marks=sh259SortedMarks(site)')&&sh259.includes("values['Q'+b]=sh259Direction(ang)"),'SH floor preview and stable descending export order');
 
 const sh260=read('schmidt/index.html');
-ok(sh260.includes('실측 시험성과로 사용할 수 없습니다.')&&sh260.includes('simulatedIds.length?52:23.25'),'SH floor sheets identify simulated hit data in separate footer');
+ok(sh260.includes('실측 시험성과로 사용할 수 없습니다.')&&sh260.includes("merge.push('R7:X10')")&&sh260.includes('sh261SummaryWarning(summary,marks)')&&sh260.includes('`${floor} / ${member} / ${loc}`'),'SH clean summary location and simulated hit side note with print warning');
