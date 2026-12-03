@@ -501,10 +501,13 @@ ok(rank257('옥탑층')>rank257('옥상')&&rank257('옥상')>rank257('지상10�
 // v258 SH: preserve date compatibility, direct elapsed days, and new floor-form links.
 const sh258=read('schmidt/index.html');
 ok(sh258.includes('id="shAgeMode"')&&sh258.includes('id="shAgeDays"')&&sh258.includes('site.shCompletionDate')&&sh258.includes('<option value="date">년월일</option><option value="days">일수</option>'),'SH short age selector labels retain existing stored date');
-ok(sh258.includes('sh258AppendFloorSheets(files,marks,all,age,a,site,today())')&&sh258.includes('TRUNC('),'SH floor sheets link integer rebound values');
+ok(sh258.includes('sh258AppendFloorSheets(files,marks,all,age,a,site,day)')&&sh258.includes('TRUNC('),'SH floor sheets link integer rebound values');
 
 const sh259=read('schmidt/index.html');
 ok(sh259.includes('view="pageBreakPreview"')&&sh259.includes('let marks=sh259SortedMarks(site)')&&sh259.includes("values['Q'+b]=sh259Direction(ang)"),'SH floor preview and stable descending export order');
 
 const sh260=read('schmidt/index.html');
 ok(sh260.includes('실측 시험성과로 사용할 수 없습니다.')&&sh260.includes("merge.push('R7:X10')")&&sh260.includes('sh261SummaryWarning(summary,marks)')&&sh260.includes('`${floor} / ${member} / ${loc}`'),'SH clean summary location and simulated hit side note with print warning');
+
+const sh263=read('schmidt/index.html');
+ok(sh263.includes("N3:site.shAgeMode==='days'?F('N2-Q2',serial(day)-age):serial(site.shCompletionDate)")&&sh263.includes('age=sh258Age(site,day)'), 'SH inferred casting date from inspection date and age, original date mode preserved');
