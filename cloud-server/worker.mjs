@@ -19,16 +19,25 @@ export async function authenticate(req,env,ctx){
  if(!allowed.includes(email))fail(403,"업무 접근 권한 없음");
  return email;
 }
-export function createService(env,fetcher=fetch){
+const workerFetch=(input,init)=>globalThis.fetch(input,init);
+export function createService(env,fetcher=workerFetch){
  async function api(path,method="GET",data){
-  if(!env.MYBOX_PAT)fail(503,"MYBOX 서버 설정 필요");
-  const r=await fetcher(API+path,{method,redirect:"error",headers:{Authorization:"Bearer "+env.MYBOX_PAT,...(data?{"Content-Type":"application/json"}:{})},...(data?{body:JSON.stringify(data)}:{})});
-  if(!r.ok)fail(r.status===409?409:r.status===429?429:502,"MYBOX 요청 실패 ("+r.status+")");
-  return r.json();
+  const token=String(env.MYBOX_PAT||"").trim();
+  if(!token)fail(503,"MYBOX 토큰 설정 필요");
+  if(!/^mbx_pat_[A-Za-z0-9_+./=-]+$/.test(token))fail(400,"MYBOX 토큰 형식 확인 필요 (토큰 전체만 입력, Bearer 제외)");
+  const step=path.startsWith("/search/")?"폴더 검색":path==="/drive/resources?count=20"?"기본 연결": "자료 조회/처리";
+  let r;try{r=await fetcher(API+path,{method,redirect:"manual",headers:{Authorization:"Bearer "+token,Accept:"application/json",...(data?{"Content-Type":"application/json"}:{})},...(data?{body:JSON.stringify(data)}:{})});}
+  catch(e){const detail=e?.name==="TypeError"?"네트워크/요청 오류":e?.name==="AbortError"?"시간 초과":"통신 예외";fail(502,"MYBOX "+step+" 실패: "+detail+" (API 서버 연결 확인 필요)");}
+  if(r.status>=300&&r.status<400)fail(502,"MYBOX "+step+" 요청이 리디렉션됨 (HTTP "+r.status+"). 인증 토큰 보호를 위해 이동 차단");
+  if(!r.ok)fail(r.status===409?409:r.status===429?429:502,"MYBOX "+step+" 요청 실패 (HTTP "+r.status+")"+(r.status===401||r.status===403?" · 토큰 유효기간 및 API 접근 권한 확인":""));
+  try{return await r.json()}catch{fail(502,"MYBOX "+step+" 응답이 JSON 형식이 아닙니다 (HTTP "+r.status+")");}
+
  }
  async function discoverRoots(){
   // Read-only onboarding. Only exact configured business names are returned.
   if(env.ENABLE_WRITES==="true"||(env.FACILITY_ROOT_ID&&env.CONSTRUCTION_ROOT_ID))fail(403,"폴더 ID 설정이 완료되었거나 쓰기 모드입니다.");
+  const probe=await api("/drive/resources?count=20");
+  if(!Array.isArray(probe.resources))fail(502,"MYBOX 기본 연결 응답 형식 확인 필요");
   const result={};
   for(const [law,label] of Object.entries(LAWS)){
    const matches=new Map(),seen=new Set();let cursor="";
@@ -93,7 +102,7 @@ function link(law,region="",site=""){const q=new URLSearchParams({law});if(regio
 function page(title,body){
  return new Response('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S:ARCH MYBOX</title><style>body{background:#20252b;color:#eee9df;font:16px Dotum,Arial,sans-serif;margin:0;padding:24px}main{max-width:980px;margin:auto}h1{font-size:30px}section,li{background:#30353c;border:1px solid #81745e;border-radius:12px;padding:16px;margin:12px 0}ul{list-style:none;padding:0}a,button{color:#eee9df;border:1px solid #a89a81;border-radius:8px;padding:10px;text-decoration:none;display:inline-block;background:#30353c;margin:4px;cursor:pointer}input,textarea{display:block;box-sizing:border-box;width:100%;padding:12px;margin:10px 0;background:#1b2026;color:#fff;border:1px solid #9c9077;border-radius:8px;font:inherit}small{color:#bcbab6}textarea{min-height:200px}</style><main><h1>S:ARCH · MYBOX</h1><h2>'+esc(title)+'</h2>'+body+'</main></html>',{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'","Referrer-Policy":"no-referrer"}});
 }
-export async function handle(req,env,fetcher=fetch,ctx){
+export async function handle(req,env,fetcher=workerFetch,ctx){
  try{
   const email=await authenticate(req,env,ctx),u=new URL(req.url),law=u.searchParams.get("law")||"",region=u.searchParams.get("region")||"",site=u.searchParams.get("site")||"",ids=[region,site].filter(Boolean);
   if(site&&!region)fail(400,"지역 선택 필요");
@@ -132,6 +141,6 @@ export async function handle(req,env,fetcher=fetch,ctx){
   if(write&&ids.length<2)content+='<section><form method="post" action="'+esc(href)+'"><input type="hidden" name="action" value="folder"><label>'+(!region?"새 지역":"새 현장")+'<input name="name" required maxlength="100"></label><button>생성</button></form></section>';
   if(write&&ids.length===2)content+='<section><form method="post" action="'+esc(href)+'"><input type="hidden" name="action" value="draft"><label>보고서 제목<input name="title" required maxlength="100"></label><label>보고서 내용<textarea name="notes" required maxlength="200000"></textarea></label><small>새 버전으로 저장하며 기존 파일을 덮어쓰지 않습니다.</small><br><button>새 초안 저장</button></form></section>';
   return page(LAWS[law]+" · "+(site?"현장 자료":region?"현장 선택":"지역 선택"),content);
- }catch(e){return json({error:e instanceof Fault?e.message:"연결 또는 서버 처리 실패"},e instanceof Fault?e.status:502)}
+ }catch(e){if(new URL(req.url).pathname==="/setup/mybox"&&e instanceof Fault&&e.status>=400&&e.status!==401&&e.status!==403){return page("MYBOX 연결 확인 실패",'<p>'+esc(e.message)+'</p><p>기존 자료는 변경하지 않았습니다.</p><a href="/setup/mybox">다시 확인</a><a href="/">← 보고서업무</a>');}return json({error:e instanceof Fault?e.message:"연결 또는 서버 처리 실패 (내부 처리 단계)"},e instanceof Fault?e.status:502)}
 }
-export default {fetch:(req,env,ctx)=>handle(req,env,fetch,ctx)};
+export default {fetch:(req,env,ctx)=>handle(req,env,workerFetch,ctx)};
