@@ -11,3 +11,8 @@
 - Existing cloud files are not deleted or overwritten by installation or local disconnection.
 - Static package and JavaScript checks passed; actual Windows startup, DPAPI, automatic login startup and MYBOX integration need user-side validation. The private configuration and distribution archive are not committed to the public repository.
 - Browser QA: wait for the report route to become visible before asserting MYBOX entry visibility, to avoid a hashchange timing race.
+
+## App v274 (2026-12-07)
+- Added optional private HTTPS companion routing in report dashboard, restricted to Tailscale DNS names. Desktop loopback remains default; mobile/native blocks loopback and opens setup instead. Only endpoint origin is persisted per device. All law/region/site and recent routes remain unchanged.
+- Proposed deployment: approved private tailnet, Windows companion stays bound to 127.0.0.1:8767, Tailscale Serve proxies it via private HTTPS. Do not enable Funnel or public port forwarding. Company admin must authorize access and restrict the tailnet to approved staff/devices. No token in client code.
+- Actual Windows companion source/private v6 package not accessible in this session; proxy compatibility, host/origin checks, credentials, concurrency, actual MYBOX writes and company network enrollment not verified. No server or credential changes performed. Automated client routing checks use a fictitious endpoint only.
