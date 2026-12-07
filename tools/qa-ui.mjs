@@ -984,7 +984,7 @@ async function checkThemes(width,height){
  await page.goto(root,{waitUntil:"load"});
  await page.locator("#sarchGlobalTheme").waitFor({state:"attached"});
  const chooser=await page.locator("#sarchWorkChooser").isVisible();
- report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v271");
+ report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v272");
  report("home-"+width,"startup chooser visible without splash",chooser&&await page.locator("#sarchSplash141").count()===0);
  await page.locator("#sarchGoReport").click();
  await page.locator("#rpMyboxFacility").waitFor({state:"visible"});
@@ -1023,7 +1023,7 @@ async function checkThemes(width,height){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-271"&&
+    c.dataset.sarchSceneVersion===t+"-272"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{
@@ -1087,7 +1087,36 @@ async function checkThemes(width,height){
  }catch(e){report("themes-"+width,"theme smoke",false,String(e).slice(0,300))}finally{await context.close()}
 }
 
+async function checkNativeHome(width,height,path){
+ const id="native-home-"+width+"x"+height+"-"+(path.includes("SEOB")?"module":"root");
+ const context=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:true,serviceWorkers:"block"});
+ const page=await context.newPage();
+ await page.addInitScript(()=>{window.__nativeChecks=[];window.Capacitor={isNativePlatform:()=>true,Plugins:{SarchUpdate:{ready:async({version})=>{window.__nativeChecks.push(["ready",version])},check:async({version})=>{window.__nativeChecks.push(["check",version]);return {status:"current"}}}}}});
+ try{
+  await page.goto("http://127.0.0.1:8766"+path,{waitUntil:"load"});
+  const nav=page.locator("#sarchHomeNav");
+  await nav.waitFor({state:"visible"});
+  const visible=await nav.locator("a").evaluateAll(els=>els.length===3&&els.every(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>=40&&r.left>=0&&r.right<=innerWidth&&s.visibility==="visible"}));
+  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v272");
+  await nav.getByText("현장업무",{exact:true}).tap();
+  await page.locator("#sarchFieldView").waitFor({state:"visible"});
+  report(id,"field four modules on same native entry",new URL(page.url()).pathname===path&&await page.locator("#sarchFieldView .module").count()===4);
+  await nav.getByText("보고서업무",{exact:true}).tap();
+  await page.locator("#sarchReportView").waitFor({state:"visible"});
+  report(id,"report on same native entry",new URL(page.url()).pathname===path&&await page.locator("#rpMyboxEntry").isVisible());
+  await nav.getByText("업무 선택",{exact:true}).tap();
+  await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
+  await page.locator("#sarchManualUpdate").tap();
+  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===272));
+  report(id,"native update only, status node preserved",await page.evaluate(()=>!!document.getElementById("sarchUpdateStatus")&&!document.getElementById("sarch-home-update-v272")&&window.SARCHNativeBundle===true));
+  await page.screenshot({path:folder+"/"+id+".png"});
+ }catch(e){report(id,"native home smoke",false,String(e).slice(0,400))}finally{await context.close()}
+}
+
 try{
+ await checkNativeHome(800,1280,"/index.html");
+ await checkNativeHome(1280,800,"/index.html");
+ await checkNativeHome(800,1280,"/SEOB/index.html");
  await checkRetiredThemes();
  for(const [w,h] of [[390,844],[1280,800],[800,1280],[1440,900]]){
   for(const mod of modules)await check(mod,w,h);

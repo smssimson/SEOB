@@ -13,10 +13,10 @@ function init(){
  function show(message,ms=5000){
   let el=document.getElementById("sarchUpdateStatus");
   if(!el){el=document.createElement("div");el.id="sarchUpdateStatus";el.setAttribute("role","status");el.setAttribute("aria-live","polite");document.body.append(el)}
-  el.textContent=message;clearTimeout(timer);timer=setTimeout(()=>el.remove(),ms);
+  el.textContent=message;clearTimeout(timer);timer=setTimeout(()=>{el.textContent=""},ms);
  }
  function home(){return document.documentElement.dataset.module==="home"&&document.querySelectorAll(".module").length===4&&!document.hidden}
- btn.textContent="↻ 수동 업데이트";btn.title="새 버전을 확인하고 안전하게 다운로드합니다";
+ btn.textContent="↻ 수동 업데이트 확인";btn.title="새 버전을 확인하고 안전하게 다운로드합니다";
  async function run(manual=false){
   if(!home())return;
   if(running){if(manual)show("업데이트 확인 중입니다.");return}
@@ -25,9 +25,8 @@ function init(){
   running=true;lastCheck=Date.now();btn.disabled=true;
   if(manual)show("최신 버전 확인 중…",15000);
   try{
-   const r=await fetch("/SEOB/version.json",{cache:"no-store"});
-   if(!r.ok)throw Error("현재 버전 확인 실패");
-   current=Number((await r.json()).version);
+   current=Number(document.getElementById("sarchHomeVersion")?.textContent.trim().replace(/^v/,""));
+   if(!Number.isInteger(current)||current<=0){const r=await fetch("/SEOB/version.json",{cache:"no-store"});if(!r.ok)throw Error("현재 버전 확인 실패");current=Number((await r.json()).version);}
    if(!Number.isInteger(current)||current<=0)throw Error("잘못된 버전");
    await plugin.ready({version:current});
    if(getStaged()&&getStaged()<=current)saveStaged(0);

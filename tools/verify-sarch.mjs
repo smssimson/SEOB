@@ -534,3 +534,6 @@ ok(home270.includes('sarch-report-dashboard-v270')&&home270.includes('rpDashRece
 
 const home271=read("index.html");
 ok(home271.includes('id="sarchHomeNav"')&&home271.includes('id="sarchManualUpdate"')&&home271.includes("수동 업데이트 확인")&&!home271.includes('id="smetric-v66-auto-update"')&&read("seob-sw.js").includes("Home is release-coherent cache-first"),"persistent home menu, manual update and single deferred update flow");
+
+const home272=read("index.html"),native272=read("tools/native-web-bundle.py");
+ok(home272.includes("sarch-home-navigation-v272")&&home272.includes("event.preventDefault();if(location.hash!==hash)location.hash=hash")&&home272.includes("display:flex!important;visibility:visible!important")&&native272.includes("window.SARCHNativeBundle=true")&&native272.includes('"sarch-home-update-v272"'),"home navigation survives native base URL and uses one updater");

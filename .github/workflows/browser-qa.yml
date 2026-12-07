@@ -49,6 +49,14 @@ jobs:
             curl -fsS http://127.0.0.1:8765/version.json >/dev/null && break
             sleep 1
           done
+      - name: Prepare and serve actual Android web bundle
+        run: |
+          python3 tools/native-web-bundle.py . /tmp/sarch-native-www /tmp/sarch-native-release
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory /tmp/sarch-native-www >/tmp/sarch-native-http.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8766/SEOB/version.json >/dev/null && break
+            sleep 1
+          done
       - name: Test desktop and tablet layouts
         run: node tools/qa-ui.mjs
       - name: Publish screenshots and browser results
