@@ -987,6 +987,11 @@ async function checkThemes(width,height){
  report("home-"+width,"startup chooser visible without splash",chooser&&await page.locator("#sarchSplash141").count()===0);
  await page.locator("#sarchGoReport").click();
  await page.locator("#rpMyboxFacility").waitFor({state:"visible"});
+ const dash=await page.evaluate(()=>{const d=document.getElementById("rpMyboxEntry"),cards=[...d.querySelectorAll(".rp-dash-law")],r=cards.map(x=>x.getBoundingClientRect());return {cards:cards.length,quick:d.querySelectorAll(".rp-dash-quick-grid a").length,fit:r.every(x=>x.left>=0&&x.right<=innerWidth+1),stacked:Math.abs(r[0].top-r[1].top)>10,empty:document.getElementById("rpDashRecent").textContent.includes("없습니다")}});
+ report("home-"+width,"responsive report dashboard cards, quick actions and honest empty history",dash.cards===2&&dash.quick===4&&dash.fit&&dash.stacked===(width<=620)&&dash.empty,JSON.stringify(dash));
+ await page.evaluate(()=>{document.getElementById("rpMyboxConstruction").addEventListener("click",e=>e.preventDefault(),{once:true});document.getElementById("rpMyboxConstruction").click()});
+ report("home-"+width,"report recent law records actual open request",await page.locator("#rpDashRecent").textContent().then(x=>x.includes("2.건진법")&&x.includes("열기 요청")));
+ await page.screenshot({path:folder+"/report-dashboard-"+width+".png"});
  report("home-"+width,"MYBOX folder-first report landing without local service cards or explanatory paragraphs",await page.locator("#rpMyboxFacility").isVisible()&&await page.locator("#rpMyboxConstruction").getAttribute("href")==="http://127.0.0.1:8767/?law=construction"&&!(await page.locator("#rpLegacyCatalog").isVisible())&&!(await page.locator("#rpLegacyEntry").isVisible())&&await page.locator("#rpMyboxEntry > p").count()===0);
  await page.evaluate(()=>{localStorage.setItem("sarch-report-drafts-v265",JSON.stringify([{id:"qa-legacy",service:"shoring",round:2,site:"QA 이전 초안",date:"",notes:"보존 확인"}]));location.hash="#report/local"});
  await page.locator("#rpLegacyCatalog").waitFor({state:"visible"});
@@ -1017,7 +1022,7 @@ async function checkThemes(width,height){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-269"&&
+    c.dataset.sarchSceneVersion===t+"-270"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{

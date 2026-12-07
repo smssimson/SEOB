@@ -528,3 +528,6 @@ ok(mybox268.includes('id="rpMyboxFacility"')&&mybox268.includes('id="rpMyboxCons
 
 const home269=read('index.html');
 ok(home269.includes('id="rpLegacyCatalog" hidden')&&home269.includes('id="rpLegacyEntry" hidden')&&!home269.includes('법령 → 지역 → 현장명 순으로 실제 MYBOX')&&!home269.includes('아래 용역별 메뉴는 기존 기기 내부 초안 전용입니다.'),'folder-first report landing and protected legacy draft access');
+
+const home270=read('index.html');
+ok(home270.includes('sarch-report-dashboard-v270')&&home270.includes('rpDashRecent')&&home270.includes('rp-dash-quick-grid')&&home270.includes('#new-region')&&home270.includes('#new-site'),'responsive report dashboard with actual open history and companion quick routes');
