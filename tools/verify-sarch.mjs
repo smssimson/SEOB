@@ -517,3 +517,6 @@ ok(sh264.includes('id="sketchNew">✏️ 스케치')&&!sh264.includes('id="sketc
 
 const home265=read('index.html');
 ok(home265.includes('id="sarchWorkChooser"')&&home265.includes('id="sarchFieldView"')&&home265.includes('id="sarchReportView"')&&home265.includes('["facility-survey","실태조사","facility",0]')&&home265.includes('["shoring","높이 5m 이상 거푸집 및 동바리","regular",2]')&&home265.includes('["regular","정기안전점검","regular",3]')&&home265.includes('sarch-report-drafts-v265'),'separate field and report entry points with round-specific isolated drafts');
+
+const camera266=read('schmidt/index.html');
+ok(camera266.includes('id="cameraRetry"')&&camera266.includes('v.playsInline=true')&&camera266.includes('function cameraLive()')&&camera266.includes('cameraSession===session')&&!camera266.includes("await $('cameraVideo').play().catch(()=>{})"),'equipment camera playback errors recover without losing the selected survey');

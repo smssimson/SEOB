@@ -774,6 +774,27 @@ async function check(mod,width,height){
   }
 
   if(mod==="schmidt"&&width===1280){
+    const cameraResult=await page.evaluate(async()=>{
+      const previous={marks:site.marks,selected,expandedGroup,undo:undoStack.slice(),auto:document.getElementById("autoCamera").checked,checks:["SH","PH","FS","MB"].map(t=>document.getElementById("ck"+t).checked)};
+      const md=navigator.mediaDevices,oldGet=md.getUserMedia,video=document.getElementById("cameraVideo"),oldPlay=video.play;
+      const wait=ms=>new Promise(r=>setTimeout(r,ms)),until=async f=>{for(let i=0;i<100;i++){if(f())return true;await wait(50)}return false};
+      let stream,interval,requests=0,fail=true;
+      try{
+        const c=document.createElement("canvas");c.width=320;c.height=240;const ctx=c.getContext("2d");ctx.fillStyle="#336699";ctx.fillRect(0,0,320,240);stream=c.captureStream(10);interval=setInterval(()=>{ctx.fillRect(0,0,320,240);ctx.fillStyle=ctx.fillStyle==="#336699"?"#994433":"#336699"},100);
+        md.getUserMedia=async()=>{requests++;return stream};video.play=function(){if(fail){fail=false;return Promise.reject(new DOMException("QA autoplay blocked","NotAllowedError"))}return oldPlay.call(this)};
+        site.marks=[];selected=null;expandedGroup=null;
+        ["SH","PH","FS","MB"].forEach(t=>document.getElementById("ck"+t).checked=t!=="FS");
+        document.getElementById("autoCamera").checked=true;addMarks({x:100,y:100},{w:40,h:40});
+        const blocked=await until(()=>!document.getElementById("cameraRetry").hidden&&document.getElementById("cameraTake").disabled);
+        document.getElementById("cameraRetry").click();
+        const ready=await until(()=>cameraLive()&&!document.getElementById("cameraTake").disabled);
+        const order=[];for(let i=0;i<3&&ready;i++){order.push(site.marks.find(m=>m.id===photoTarget)?.type);document.getElementById("cameraTake").click();await until(()=>!cameraBusy)}
+        const saved=site.marks.map(m=>m.photos.length);
+        const closed=!cameraActive&&stream.getTracks().every(t=>t.readyState==="ended");
+        return {blocked,ready,order:order.join(",")==="SH,PH,MB",saved:saved.join(",")==="1,1,1",closed,reused:requests===1};
+      }finally{clearInterval(interval);cameraEnd();stream?.getTracks().forEach(t=>t.stop());md.getUserMedia=oldGet;video.play=oldPlay;site.marks=previous.marks;selected=previous.selected;expandedGroup=previous.expandedGroup;undoStack=previous.undo;document.getElementById("undo").disabled=!undoStack.length;document.getElementById("autoCamera").checked=previous.auto;["SH","PH","FS","MB"].forEach((t,i)=>document.getElementById("ck"+t).checked=previous.checks[i]);refresh();draw();save()}
+    });
+    report(id,"equipment camera blocked playback recovery and SH PH MB sequence",Object.values(cameraResult).every(Boolean),JSON.stringify(cameraResult));
     const sketchResult=await page.evaluate(async()=>{
       const previous={pages:site.pages,marks:site.marks,active:site.active,selected,undo:undoStack.slice(),expandedGroup};
       const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -987,7 +1008,7 @@ async function checkThemes(width,height){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-265"&&
+    c.dataset.sarchSceneVersion===t+"-266"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{
