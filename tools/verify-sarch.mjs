@@ -524,7 +524,7 @@ ok(camera266.includes('id="cameraRetry"')&&camera266.includes('v.playsInline=tru
 ok(!read('seob-sw.js').includes('sarch-splash-v141'),'unused splash removed from offline preload');
 
 const mybox268=read('index.html');
-ok(mybox268.includes('id="rpMyboxFacility"')&&mybox268.includes('id="rpMyboxConstruction"')&&mybox268.includes('http://127.0.0.1:8767/?law=construction')&&!mybox268.includes('mbx_pat_'),'MYBOX PC companion entries and no embedded credential');
+ok(mybox268.includes('id="rpMyboxFacility"')&&mybox268.includes('id="rpMyboxConstruction"')&&mybox268.includes('https://sarch-mybox.smssimson.workers.dev/?law=construction')&&!mybox268.includes('mbx_pat_'),'MYBOX central entries and no embedded credential');
 
 const home269=read('index.html');
 ok(home269.includes('id="rpLegacyCatalog" hidden')&&home269.includes('id="rpLegacyEntry" hidden')&&!home269.includes('법령 → 지역 → 현장명 순으로 실제 MYBOX')&&!home269.includes('아래 용역별 메뉴는 기존 기기 내부 초안 전용입니다.'),'folder-first report landing and protected legacy draft access');
@@ -536,10 +536,10 @@ const home271=read("index.html");
 ok(home271.includes('id="sarchHomeNav"')&&home271.includes('id="sarchManualUpdate"')&&home271.includes("수동 업데이트 확인")&&!home271.includes('id="smetric-v66-auto-update"')&&read("seob-sw.js").includes("Home is release-coherent cache-first"),"persistent home menu, manual update and single deferred update flow");
 
 const home272=read("index.html"),native272=read("tools/native-web-bundle.py");
-ok(home272.includes("sarch-home-navigation-v274")&&home272.includes("event.preventDefault();if(location.hash!==hash)location.hash=hash")&&home272.includes("display:flex!important;visibility:visible!important")&&native272.includes("window.SARCHNativeBundle=true")&&native272.includes('"sarch-home-update-v274"'),"home navigation survives native base URL and uses one updater");
+ok(home272.includes("sarch-home-navigation-v275")&&home272.includes("event.preventDefault();if(location.hash!==hash)location.hash=hash")&&home272.includes("display:flex!important;visibility:visible!important")&&native272.includes("window.SARCHNativeBundle=true")&&native272.includes('"sarch-home-update-v275"'),"home navigation survives native base URL and uses one updater");
 
 const nativeCompat273=read("index.html");
 ok(nativeCompat273.includes('if(window.SARCHNativeBundle&&!location.hash){history.replaceState(null,"",location.pathname+location.search+"#field")')&&nativeCompat273.includes('href="#choose" id="sarchHomeLink"'),"legacy Android startup opens visible field cards, explicit chooser stays accessible");
 
-const mybox274=read("index.html");
-ok(mybox274.includes("sarch-mybox-connection-v274")&&mybox274.includes("rpConnectionUrl")&&mybox274.includes("rpCompanionRoute")&&mybox274.includes("u.protocol!==\"https:\"")&&mybox274.includes("localStorage.setItem(key,v)"),"private MYBOX routing configuration preserves folder routes and rejects non-HTTPS origins");
+const mybox275=read("index.html");
+ok(mybox275.includes("https://sarch-mybox.smssimson.workers.dev/?law=facility")&&mybox275.includes("https://sarch-mybox.smssimson.workers.dev/?law=construction")&&!/rpConnectionPanel|rpConnectionToggle|rpCompanionRoute|127\.0\.0\.1:8767|\.ts\.net/.test(mybox275)&&!mybox275.includes("mbx_pat_"),"fixed central MYBOX routes without device setup, loopback or credentials");

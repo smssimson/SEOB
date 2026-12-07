@@ -984,7 +984,7 @@ async function checkThemes(width,height){
  await page.goto(root,{waitUntil:"load"});
  await page.locator("#sarchGlobalTheme").waitFor({state:"attached"});
  const chooser=await page.locator("#sarchWorkChooser").isVisible();
- report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v274");
+ report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v275");
  report("home-"+width,"startup chooser visible without splash",chooser&&await page.locator("#sarchSplash141").count()===0);
  await page.locator("#sarchGoReport").click();
  await page.locator("#rpMyboxFacility").waitFor({state:"visible"});
@@ -993,7 +993,7 @@ async function checkThemes(width,height){
  await page.evaluate(()=>{document.getElementById("rpMyboxConstruction").addEventListener("click",e=>e.preventDefault(),{once:true});document.getElementById("rpMyboxConstruction").click()});
  report("home-"+width,"report recent law records actual open request",await page.locator("#rpDashRecent").textContent().then(x=>x.includes("2.건진법")&&x.includes("열기 요청")));
  await page.screenshot({path:folder+"/report-dashboard-"+width+".png"});
- report("home-"+width,"MYBOX folder-first report landing without local service cards or explanatory paragraphs",await page.locator("#rpMyboxFacility").isVisible()&&await page.locator("#rpMyboxConstruction").getAttribute("href")==="http://127.0.0.1:8767/?law=construction"&&!(await page.locator("#rpLegacyCatalog").isVisible())&&!(await page.locator("#rpLegacyEntry").isVisible())&&await page.locator("#rpMyboxEntry > p").count()===0);
+ report("home-"+width,"MYBOX folder-first report landing without local service cards or explanatory paragraphs",await page.locator("#rpMyboxFacility").isVisible()&&await page.locator("#rpMyboxConstruction").getAttribute("href")==="https://sarch-mybox.smssimson.workers.dev/?law=construction"&&!(await page.locator("#rpLegacyCatalog").isVisible())&&!(await page.locator("#rpLegacyEntry").isVisible())&&await page.locator("#rpMyboxEntry > p").count()===0);
  await page.evaluate(()=>{localStorage.setItem("sarch-report-drafts-v265",JSON.stringify([{id:"qa-legacy",service:"shoring",round:2,site:"QA 이전 초안",date:"",notes:"보존 확인"}]));location.hash="#report/local"});
  await page.locator("#rpLegacyCatalog").waitFor({state:"visible"});
  await page.locator('[data-report-service="shoring"]').click();
@@ -1023,7 +1023,7 @@ async function checkThemes(width,height){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-274"&&
+    c.dataset.sarchSceneVersion===t+"-275"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{
@@ -1101,28 +1101,28 @@ async function checkNativeHome(width,height,path){
   await nav.getByText("업무 선택",{exact:true}).tap();
   await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
   const visible=await nav.locator("a").evaluateAll(els=>els.length===3&&els.every(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>=40&&r.left>=0&&r.right<=innerWidth&&s.visibility==="visible"}));
-  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v274");
+  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v275");
   await nav.getByText("현장업무",{exact:true}).tap();
   await page.locator("#sarchFieldView").waitFor({state:"visible"});
   report(id,"field four modules on same native entry",new URL(page.url()).pathname===path&&await page.locator("#sarchFieldView .module").count()===4);
   await nav.getByText("보고서업무",{exact:true}).tap();
   await page.locator("#sarchReportView").waitFor({state:"visible"});
   report(id,"report on same native entry",new URL(page.url()).pathname===path&&await page.locator("#rpMyboxEntry").isVisible());
-  await page.locator("#rpMyboxFacility").tap();
-  report(id,"tablet does not open its own loopback",await page.locator("#rpConnectionPanel").isVisible()&&await page.locator("#rpMyboxFacility").getAttribute("href")===null);
-  await page.locator("#rpConnectionUrl").fill("https://example.com");await page.locator("#rpConnectionForm button[type=submit]").tap();
-  report(id,"unapproved origin rejected",await page.locator("#rpMyboxFacility").getAttribute("href")===null);
-  await page.locator("#rpConnectionUrl").fill("https://office-pc.example.ts.net");await page.locator("#rpConnectionForm button[type=submit]").tap();
-  report(id,"private connection routes preserved",await page.locator("#rpMyboxFacility").getAttribute("href")==="https://office-pc.example.ts.net/?law=facility"&&await page.locator("#rpMyboxConstruction").getAttribute("href")==="https://office-pc.example.ts.net/?law=construction"&&await page.locator("#rpMyboxEntry a[href$='#new-site']").getAttribute("href")==="https://office-pc.example.ts.net/#new-site");
+  const links=page.locator("#rpMyboxEntry a[href^='https://']");
+  report(id,"fixed company MYBOX endpoint and no per-device settings",await page.locator("#rpConnectionPanel,#rpConnectionToggle").count()===0&&await page.locator("#rpMyboxFacility").getAttribute("href")==="https://sarch-mybox.smssimson.workers.dev/?law=facility"&&await page.locator("#rpMyboxConstruction").getAttribute("href")==="https://sarch-mybox.smssimson.workers.dev/?law=construction"&&await links.count()>=10&&await links.evaluateAll(els=>els.every(a=>new URL(a.href).origin==="https://sarch-mybox.smssimson.workers.dev"&&a.target==="_blank"&&a.rel.includes("noopener"))));
+  await context.route("https://sarch-mybox.smssimson.workers.dev/**",route=>route.fulfill({status:200,contentType:"text/html",body:"<h1>Mock authenticated central workspace</h1>"}));
+  const popupPromise=page.waitForEvent("popup");
+  await page.locator("#rpMyboxConstruction").tap();
+  const popup=await popupPromise;await popup.waitForLoadState("domcontentloaded");
+  report(id,"report opens external top-level browser context without losing native home",popup.url()==="https://sarch-mybox.smssimson.workers.dev/?law=construction"&&new URL(page.url()).pathname===path&&await page.locator("#rpMyboxEntry").isVisible());
+  await popup.close();
   await page.reload({waitUntil:"load"});await page.locator("#rpMyboxFacility").waitFor({state:"visible"});
-  report(id,"private endpoint retained after restart",await page.locator("#rpMyboxFacility").getAttribute("href")==="https://office-pc.example.ts.net/?law=facility");
-  await page.locator("#rpConnectionToggle").tap();await page.locator("#rpConnectionReset").tap();
-  report(id,"mobile reset removes private address",await page.locator("#rpMyboxFacility").getAttribute("href")===null);
+  report(id,"fixed endpoint persists on restart and recent link uses central origin",await page.locator("#rpMyboxFacility").getAttribute("href")==="https://sarch-mybox.smssimson.workers.dev/?law=facility"&&await page.locator("#rpDashRecent a").getAttribute("href")==="https://sarch-mybox.smssimson.workers.dev/?law=construction");
   await nav.getByText("업무 선택",{exact:true}).tap();
   await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
   await page.locator("#sarchManualUpdate").tap();
-  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===274));
-  report(id,"native update only, status node preserved",await page.evaluate(()=>!!document.getElementById("sarchUpdateStatus")&&!document.getElementById("sarch-home-update-v274")&&window.SARCHNativeBundle===true));
+  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===275));
+  report(id,"native update only, status node preserved",await page.evaluate(()=>!!document.getElementById("sarchUpdateStatus")&&!document.getElementById("sarch-home-update-v275")&&window.SARCHNativeBundle===true));
   await page.screenshot({path:folder+"/"+id+".png"});
  }catch(e){report(id,"native home smoke",false,String(e).slice(0,400))}finally{await context.close()}
 }

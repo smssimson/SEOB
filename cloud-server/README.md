@@ -24,3 +24,7 @@
 
 ## MYBOX 연결 오류 진단
 - 기본 루트 목록 API를 먼저 읽기 전용으로 검사한 뒤 폴더 검색. Worker fetch를 전역 컨텍스트에 연결된 래퍼로 호출. HTTP 상태, 리디렉션, JSON 파싱, 네트워크 오류 구분. 토큰 및 원본 응답 미표시, 리디렉션 미추적. 실제 연결 결과는 사용자 확인 필요.
+
+## S:ARCH v275 common origin and session policy
+- User-confirmed Worker URL https://sarch-mybox.smssimson.workers.dev; report dashboard routes fixed to this origin, no Tailscale or device configuration. Authenticated PC root search and construction region listing confirmed by user. Other folder levels and actual writes unverified. ENABLE_WRITES remains false.
+- Cloudflare Access owns cookie renewal: when app session expires and global session remains valid, a new app token is issued automatically if policy allows. Set global duration to one month under Zero Trust > Access controls > Access settings; keep 7-day application session or policy maximum available, disable One Client authentication. No indefinite renewal or app-side credential storage. Account settings cannot be changed from GitHub source. https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/
