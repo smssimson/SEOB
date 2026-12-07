@@ -986,6 +986,7 @@ async function checkThemes(width,height){
  const chooser=await page.locator("#sarchWorkChooser").isVisible();
  report("home-"+width,"startup chooser visible without splash",chooser&&await page.locator("#sarchSplash141").count()===0);
  await page.locator("#sarchGoReport").click();
+ await page.locator("#rpMyboxFacility").waitFor({state:"visible"});
  report("home-"+width,"MYBOX law folder entries and legacy local drafts",await page.locator("#rpMyboxFacility").isVisible()&&await page.locator("#rpMyboxConstruction").getAttribute("href")==="http://127.0.0.1:8767/?law=construction");
  await page.locator('[data-report-service="shoring"]').click();
  const rounds=await page.locator("#rpRounds a").allTextContents();
