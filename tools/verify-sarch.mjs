@@ -525,3 +525,6 @@ ok(!read('seob-sw.js').includes('sarch-splash-v141'),'unused splash removed from
 
 const mybox268=read('index.html');
 ok(mybox268.includes('id="rpMyboxFacility"')&&mybox268.includes('id="rpMyboxConstruction"')&&mybox268.includes('http://127.0.0.1:8767/?law=construction')&&!mybox268.includes('mbx_pat_'),'MYBOX PC companion entries and no embedded credential');
+
+const home269=read('index.html');
+ok(home269.includes('id="rpLegacyCatalog" hidden')&&home269.includes('id="rpLegacyEntry" hidden')&&!home269.includes('법령 → 지역 → 현장명 순으로 실제 MYBOX')&&!home269.includes('아래 용역별 메뉴는 기존 기기 내부 초안 전용입니다.'),'folder-first report landing and protected legacy draft access');

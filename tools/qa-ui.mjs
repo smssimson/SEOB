@@ -987,7 +987,9 @@ async function checkThemes(width,height){
  report("home-"+width,"startup chooser visible without splash",chooser&&await page.locator("#sarchSplash141").count()===0);
  await page.locator("#sarchGoReport").click();
  await page.locator("#rpMyboxFacility").waitFor({state:"visible"});
- report("home-"+width,"MYBOX law folder entries and legacy local drafts",await page.locator("#rpMyboxFacility").isVisible()&&await page.locator("#rpMyboxConstruction").getAttribute("href")==="http://127.0.0.1:8767/?law=construction");
+ report("home-"+width,"MYBOX folder-first report landing without local service cards or explanatory paragraphs",await page.locator("#rpMyboxFacility").isVisible()&&await page.locator("#rpMyboxConstruction").getAttribute("href")==="http://127.0.0.1:8767/?law=construction"&&!(await page.locator("#rpLegacyCatalog").isVisible())&&!(await page.locator("#rpLegacyEntry").isVisible())&&await page.locator("#rpMyboxEntry > p").count()===0);
+ await page.evaluate(()=>{localStorage.setItem("sarch-report-drafts-v265",JSON.stringify([{id:"qa-legacy",service:"shoring",round:2,site:"QA 이전 초안",date:"",notes:"보존 확인"}]));location.hash="#report/local"});
+ await page.locator("#rpLegacyCatalog").waitFor({state:"visible"});
  await page.locator('[data-report-service="shoring"]').click();
  const rounds=await page.locator("#rpRounds a").allTextContents();
  await page.locator("#rpRounds a").last().click();
@@ -995,14 +997,18 @@ async function checkThemes(width,height){
  const roundTitle=await page.locator("#rpEditorTitle").textContent();
  await page.locator("#rpSite").fill("QA 테스트 현장");
  await page.locator("#rpForm button[type=submit]").click();
- const saved=await page.locator("#rpDrafts button").first().textContent();
- await page.locator('#sarchReportEditor a[href="#report"]').click();
+ const saved=await page.locator("#rpDrafts button").last().textContent();
+ const legacyPreserved=await page.evaluate(()=>JSON.parse(localStorage.getItem("sarch-report-drafts-v265")).some(d=>d.id==="qa-legacy"&&d.notes==="보존 확인"));
+ await page.locator('#sarchReportEditor a[href="#report/local"]').click();
  await page.locator('[data-report-service="drill"]').click();
  await page.waitForFunction(()=>document.getElementById("rpEditorTitle").textContent==="천공기 보고서 작성"&&!document.getElementById("sarchReportEditor").hidden);
  const drillTitle=await page.locator("#rpEditorTitle").textContent();
  const noRounds=!(await page.locator("#rpRoundDialog").isVisible());
- await page.locator('#sarchReportEditor a[href="#report"]').click();
+ await page.locator('#sarchReportEditor a[href="#report/local"]').click();
  const counts=await page.evaluate(()=>({facility:document.querySelectorAll("#rpFacility button").length,initial:document.querySelectorAll("#rpInitial button").length,regular:document.querySelectorAll("#rpRegular button").length}));
+ await page.locator('#rpLegacyCatalog a[href="#report"]').click();
+ await page.locator("#rpLegacyEntry").waitFor({state:"visible"});
+ report("home-"+width,"existing device drafts remain reachable only through legacy entry",legacyPreserved&&!(await page.locator("#rpLegacyCatalog").isVisible()));
  await page.locator('#sarchReportView a[href="#"]').click();
  await page.locator("#sarchGoField").click();
  await page.locator("#sarchFieldView").waitFor({state:"visible"});
@@ -1011,7 +1017,7 @@ async function checkThemes(width,height){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-268"&&
+    c.dataset.sarchSceneVersion===t+"-269"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{
