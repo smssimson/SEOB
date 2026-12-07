@@ -522,3 +522,6 @@ const camera266=read('schmidt/index.html');
 ok(camera266.includes('id="cameraRetry"')&&camera266.includes('v.playsInline=true')&&camera266.includes('function cameraLive()')&&camera266.includes('cameraSession===session')&&!camera266.includes("await $('cameraVideo').play().catch(()=>{})"),'equipment camera playback errors recover without losing the selected survey');
 
 ok(!read('seob-sw.js').includes('sarch-splash-v141'),'unused splash removed from offline preload');
+
+const mybox268=read('index.html');
+ok(mybox268.includes('id="rpMyboxFacility"')&&mybox268.includes('id="rpMyboxConstruction"')&&mybox268.includes('http://127.0.0.1:8767/?law=construction')&&!mybox268.includes('mbx_pat_'),'MYBOX PC companion entries and no embedded credential');

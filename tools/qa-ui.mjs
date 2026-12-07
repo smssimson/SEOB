@@ -986,6 +986,7 @@ async function checkThemes(width,height){
  const chooser=await page.locator("#sarchWorkChooser").isVisible();
  report("home-"+width,"startup chooser visible without splash",chooser&&await page.locator("#sarchSplash141").count()===0);
  await page.locator("#sarchGoReport").click();
+ report("home-"+width,"MYBOX law folder entries and legacy local drafts",await page.locator("#rpMyboxFacility").isVisible()&&await page.locator("#rpMyboxConstruction").getAttribute("href")==="http://127.0.0.1:8767/?law=construction");
  await page.locator('[data-report-service="shoring"]').click();
  const rounds=await page.locator("#rpRounds a").allTextContents();
  await page.locator("#rpRounds a").last().click();
@@ -1009,7 +1010,7 @@ async function checkThemes(width,height){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-267"&&
+    c.dataset.sarchSceneVersion===t+"-268"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{
