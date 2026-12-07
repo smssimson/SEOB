@@ -1,5 +1,5 @@
 {
-  "name": "sarch-mybox-central",
+  "name": "sarch-mybox",
   "main": "worker.mjs",
   "compatibility_date": "2026-12-07",
   "workers_dev": true,
