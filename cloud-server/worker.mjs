@@ -5,24 +5,18 @@ class Fault extends Error{constructor(status,message){super(message);this.status
 const fail=(s,m)=>{throw new Fault(s,m)};
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
-function b64(s){return Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(s.length/4)*4,"=")),c=>c.charCodeAt(0))}
-const dec=s=>JSON.parse(new TextDecoder().decode(b64(s)));
 const ident=s=>typeof s==="string"&&s.length>0&&s.length<=512&&!/[\u0000-\u001f]/.test(s);
-export async function authenticate(req,env,fetcher=fetch){
- const issuer=env.ACCESS_TEAM_DOMAIN,aud=env.ACCESS_AUD,token=req.headers.get("Cf-Access-Jwt-Assertion");
- if(!issuer||!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer)||!aud||!env.ALLOWED_EMAILS)fail(503,"관리자 인증 설정 필요");
- if(!token||token.length>16000)fail(401,"직원 인증이 필요합니다.");
- let h,p,parts;try{parts=token.split(".");if(parts.length!==3)throw Error();h=dec(parts[0]);p=dec(parts[1])}catch{fail(401,"잘못된 인증")}
- const now=Math.floor(Date.now()/1000);
- if(h.alg!=="RS256"||typeof h.kid!=="string"||p.iss!==issuer||!(Array.isArray(p.aud)?p.aud:[p.aud]).includes(aud)||!Number.isFinite(p.exp)||p.exp<=now||(p.nbf!==undefined&&(!Number.isFinite(p.nbf)||p.nbf>now+30))||typeof p.email!=="string")fail(401,"인증 만료 또는 대상 불일치");
- let verified=false;try{
- const r=await fetcher(issuer+"/cdn-cgi/access/certs",{redirect:"error"});if(!r.ok)throw Error();
- const {keys}=await r.json();const jwk=keys.find(k=>k.kid===h.kid&&k.kty==="RSA");if(!jwk)throw Error();
- const key=await crypto.subtle.importKey("jwk",jwk,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
- verified=await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,b64(parts[2]),new TextEncoder().encode(parts[0]+"."+parts[1]));
- }catch{}
- if(!verified)fail(401,"인증 서명 검증 실패");
- const email=p.email.trim().toLowerCase();if(!env.ALLOWED_EMAILS.split(/[\n,;]/).map(s=>s.trim().toLowerCase()).filter(Boolean).includes(email))fail(403,"업무 접근 권한 없음");
+// Cloudflare Access supplies authenticated execution context, not client headers.
+export async function authenticate(req,env,ctx){
+ const aud=String(env.ACCESS_AUD||"").trim(),allowed=String(env.ALLOWED_EMAILS||"").split(/[\n,;]/).map(s=>s.trim().toLowerCase()).filter(Boolean);
+ if(!aud||!allowed.length)fail(503,"관리자 인증 설정 필요");
+ const access=ctx?.access;
+ if(!access||typeof access.getIdentity!=="function")fail(401,"Cloudflare Access 인증 필요");
+ if(access.aud!==aud)fail(401,"인증 대상 불일치");
+ let identity;try{identity=await access.getIdentity()}catch{fail(503,"Cloudflare 사용자 정보 확인 실패")}
+ if(typeof identity?.email!=="string"||!identity.email.trim())fail(401,"이메일 인증 필요");
+ const email=identity.email.trim().toLowerCase();
+ if(!allowed.includes(email))fail(403,"업무 접근 권한 없음");
  return email;
 }
 export function createService(env,fetcher=fetch){
@@ -81,9 +75,9 @@ function link(law,region="",site=""){const q=new URLSearchParams({law});if(regio
 function page(title,body){
  return new Response('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S:ARCH MYBOX</title><style>body{background:#20252b;color:#eee9df;font:16px Dotum,Arial,sans-serif;margin:0;padding:24px}main{max-width:980px;margin:auto}h1{font-size:30px}section,li{background:#30353c;border:1px solid #81745e;border-radius:12px;padding:16px;margin:12px 0}ul{list-style:none;padding:0}a,button{color:#eee9df;border:1px solid #a89a81;border-radius:8px;padding:10px;text-decoration:none;display:inline-block;background:#30353c;margin:4px;cursor:pointer}input,textarea{display:block;box-sizing:border-box;width:100%;padding:12px;margin:10px 0;background:#1b2026;color:#fff;border:1px solid #9c9077;border-radius:8px;font:inherit}small{color:#bcbab6}textarea{min-height:200px}</style><main><h1>S:ARCH · MYBOX</h1><h2>'+esc(title)+'</h2>'+body+'</main></html>',{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'","Referrer-Policy":"no-referrer"}});
 }
-export async function handle(req,env,fetcher=fetch){
+export async function handle(req,env,fetcher=fetch,ctx){
  try{
-  const email=await authenticate(req,env,fetcher),u=new URL(req.url),law=u.searchParams.get("law")||"",region=u.searchParams.get("region")||"",site=u.searchParams.get("site")||"",ids=[region,site].filter(Boolean);
+  const email=await authenticate(req,env,ctx),u=new URL(req.url),law=u.searchParams.get("law")||"",region=u.searchParams.get("region")||"",site=u.searchParams.get("site")||"",ids=[region,site].filter(Boolean);
   if(site&&!region)fail(400,"지역 선택 필요");
   if(req.method!=="GET"&&req.method!=="POST")fail(405,"지원하지 않는 요청");
   if(req.method==="POST"&&req.headers.get("Origin")!==u.origin)fail(403,"다른 사이트에서 보낸 요청 차단");
@@ -110,4 +104,4 @@ export async function handle(req,env,fetcher=fetch){
   return page(LAWS[law]+" · "+(site?"현장 자료":region?"현장 선택":"지역 선택"),content);
  }catch(e){return json({error:e instanceof Fault?e.message:"연결 또는 서버 처리 실패"},e instanceof Fault?e.status:502)}
 }
-export default {fetch:(req,env)=>handle(req,env)};
+export default {fetch:(req,env,ctx)=>handle(req,env,fetch,ctx)};

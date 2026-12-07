@@ -8,8 +8,12 @@
 4. ENABLE_WRITES=false 그대로 인증된 /api/status 및 폴더 목록 확인. 미인증 요청, 승인되지 않은 이메일, 다른 폴더 ID에 대한 거절 확인. 성공하면 테스트 폴더만 쓰기 활성화 후 실제 생성/저장/다운로드, 두 기기 동시 저장 및 재조회 검증. 실제 업무 폴더는 사용자 승인 후 연결.
 5. 토큰 유효기간 30/60/90/180일: 만료 전에 관리자 교체 필요. 직원 퇴사 시 Access 정책과 ALLOWED_EMAILS에서 제거. 운영 비용/요청 및 파일 용량 제한 별도 확인.
 ## 보호 및 제한
-- 서버에서 Access JWT 서명, 발급자, 대상, 만료, 이메일 허용 목록 검사. 기본 거부. 모든 요청에서 인증을 확인한다.
+- 서버에서 Cloudflare가 인증한 실행 컨텍스트(ctx.access)의 AUD 및 이메일 허용 목록 검사. JWT의 서명·발급자·만료 검증은 Cloudflare Access에 위임하고, 요청 헤더의 사용자 정보는 신뢰하지 않는다. 기본 거부. 모든 요청에서 인증을 확인한다.
 - 두 지정 폴더와 지역/현장 직접 하위 구조만 허용. 삭제/이동/원본 덮어쓰기 API 없음.
 - 초안 저장은 별도 고유 JSON 파일을 생성하고 isOverwrite=false를 지정한다. 동시 저장은 두 파일 모두 보존; 동일 문서의 실시간 공동 편집, 기존 companion 초안 호환, 전체 양식 생성은 아직 미구현. 다른 쓰기 경로를 통한 경쟁이나 이름 중복은 실제 MYBOX 검증 필요. 저장 성공은 목록에서 실제 파일을 확인한 경우만 표시.
 - 실 운영 PAT 및 Cloudflare 계정에 접근 권한이 없으므로 실제 배포/접속은 미확인. 이 코드는 초기 검증용이며 보안/운영 검증 전 기존 자료에 쓰기 금지.
 - 공식 문서: https://developers.mybox.naver.com/getting-started ; https://developers.mybox.naver.com/docs/dms_list ; https://developers.mybox.naver.com/docs/files_upload ; https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/
+
+## 2026-12-07 인증 오류 대응
+- 실제 Worker에서 기존 자체 JWT 서명 검증 오류 발생. 공식 Worker Access 실행 컨텍스트로 전환하며 미인증/다른 AUD/미허용 이메일/신원 조회 실패는 차단한다. 직접 호출되는 Access 보호 Worker 전용으로 사용한다. 기존 ACCESS_TEAM_DOMAIN 시크릿은 유지 가능하지만 현 방식에서 사용하지 않는다. MYBOX 쓰기는 계속 잠금 상태. 실제 로그인은 배포 후 사용자 기기로 검증 필요.
+- https://developers.cloudflare.com/workers/configuration/cloudflare-access/
