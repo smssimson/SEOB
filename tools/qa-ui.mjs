@@ -984,6 +984,7 @@ async function checkThemes(width,height){
  await page.goto(root,{waitUntil:"load"});
  await page.locator("#sarchGlobalTheme").waitFor({state:"attached"});
  const chooser=await page.locator("#sarchWorkChooser").isVisible();
+ report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v271");
  report("home-"+width,"startup chooser visible without splash",chooser&&await page.locator("#sarchSplash141").count()===0);
  await page.locator("#sarchGoReport").click();
  await page.locator("#rpMyboxFacility").waitFor({state:"visible"});
@@ -1022,7 +1023,7 @@ async function checkThemes(width,height){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-270"&&
+    c.dataset.sarchSceneVersion===t+"-271"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{

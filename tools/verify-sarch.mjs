@@ -531,3 +531,6 @@ ok(home269.includes('id="rpLegacyCatalog" hidden')&&home269.includes('id="rpLega
 
 const home270=read('index.html');
 ok(home270.includes('sarch-report-dashboard-v270')&&home270.includes('rpDashRecent')&&home270.includes('rp-dash-quick-grid')&&home270.includes('#new-region')&&home270.includes('#new-site'),'responsive report dashboard with actual open history and companion quick routes');
+
+const home271=read("index.html");
+ok(home271.includes('id="sarchHomeNav"')&&home271.includes('id="sarchManualUpdate"')&&home271.includes("수동 업데이트 확인")&&!home271.includes('id="smetric-v66-auto-update"')&&read("seob-sw.js").includes("Home is release-coherent cache-first"),"persistent home menu, manual update and single deferred update flow");
