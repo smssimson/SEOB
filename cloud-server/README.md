@@ -17,3 +17,7 @@
 ## 2026-12-07 인증 오류 대응
 - 실제 Worker에서 기존 자체 JWT 서명 검증 오류 발생. 공식 Worker Access 실행 컨텍스트로 전환하며 미인증/다른 AUD/미허용 이메일/신원 조회 실패는 차단한다. 직접 호출되는 Access 보호 Worker 전용으로 사용한다. 기존 ACCESS_TEAM_DOMAIN 시크릿은 유지 가능하지만 현 방식에서 사용하지 않는다. MYBOX 쓰기는 계속 잠금 상태. 실제 로그인은 배포 후 사용자 기기로 검증 필요.
 - https://developers.cloudflare.com/workers/configuration/cloudflare-access/
+
+## MYBOX 폴더 ID 확인
+- 토큰 등록 후 로그인된 보고서업무 첫 화면의 `MYBOX 폴더 연결 확인` 또는 `/setup/mybox`로 조회한다. MYBOX 공식 폴더 검색 API에서 `1.시특법`, `2.건진법`과 정확히 같은 이름만 반환하며 경로와 ID를 표시한다. 동일명 폴더 자동 선택 금지. 다른 폴더 정보는 화면에 표시하지 않는다. 인증 및 이메일 허용 조건 적용. 두 ID 등록 완료 또는 쓰기 허용 시 해당 기능 차단. 이 기능은 파일을 생성하거나 변경하지 않는다.
+- https://developers.mybox.naver.com/docs/search_folders_resources

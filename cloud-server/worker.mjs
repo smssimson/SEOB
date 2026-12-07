@@ -26,6 +26,24 @@ export function createService(env,fetcher=fetch){
   if(!r.ok)fail(r.status===409?409:r.status===429?429:502,"MYBOX 요청 실패 ("+r.status+")");
   return r.json();
  }
+ async function discoverRoots(){
+  // Read-only onboarding. Only exact configured business names are returned.
+  if(env.ENABLE_WRITES==="true"||(env.FACILITY_ROOT_ID&&env.CONSTRUCTION_ROOT_ID))fail(403,"폴더 ID 설정이 완료되었거나 쓰기 모드입니다.");
+  const result={};
+  for(const [law,label] of Object.entries(LAWS)){
+   const matches=new Map(),seen=new Set();let cursor="";
+   do{
+    const q=new URLSearchParams({q:label,count:"100"});if(cursor)q.set("cursor",cursor);
+    const d=await api("/search/resources/folders?"+q.toString());
+    if(!Array.isArray(d.resources))fail(502,"MYBOX 폴더 검색 응답 형식 확인 필요");
+    for(const x of d.resources){if(x.name===label&&ident(x.resourceId)&&typeof x.path==="string"&&x.path.length<=4096)matches.set(x.resourceId,{name:label,path:x.path,id:x.resourceId});}
+    cursor=d.responseMetaData?.nextCursor||"";
+    if(cursor&&(typeof cursor!=="string"||seen.has(cursor)||seen.size>=19))fail(503,"폴더 검색 한도 초과. 검색 범위를 확인하세요.");seen.add(cursor);
+   }while(cursor);
+   result[law]=[...matches.values()];
+  }
+  return result;
+ }
  function root(law){const id=law==="facility"?env.FACILITY_ROOT_ID:law==="construction"?env.CONSTRUCTION_ROOT_ID:null;if(!id||!ident(id)||env.FACILITY_ROOT_ID===env.CONSTRUCTION_ROOT_ID)fail(503,"업무 폴더 설정 확인 필요");return id}
  async function meta(id){if(!ident(id))fail(400,"잘못된 폴더 ID");return api("/drive/resources/"+encodeURIComponent(id))}
  async function scope(law,ids){
@@ -69,7 +87,7 @@ export function createService(env,fetcher=fetch){
   const r=await fetcher(url,{redirect:"error"});if(!r.ok)fail(502,"파일 조회 실패");
   return new Response(r.body,{headers:{"Content-Type":"application/octet-stream","Content-Disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(String(m.name)).replace(/['()]/g,c=>"%"+c.charCodeAt(0).toString(16)),"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
  }
- return {scope,list,makeFolder,saveDraft,download};
+ return {scope,list,makeFolder,saveDraft,download,discoverRoots};
 }
 function link(law,region="",site=""){const q=new URLSearchParams({law});if(region)q.set("region",region);if(site)q.set("site",site);return "/?"+q}
 function page(title,body){
@@ -82,9 +100,21 @@ export async function handle(req,env,fetcher=fetch,ctx){
   if(req.method!=="GET"&&req.method!=="POST")fail(405,"지원하지 않는 요청");
   if(req.method==="POST"&&req.headers.get("Origin")!==u.origin)fail(403,"다른 사이트에서 보낸 요청 차단");
   const service=createService(env,fetcher);
+  if(u.pathname==="/setup/mybox"&&req.method==="GET"){
+   const roots=await service.discoverRoots();
+   let html='<p>MYBOX 인증 및 검색 성공 · 읽기 전용</p><p>폴더 경로를 확인한 뒤 해당 ID를 Cloudflare 비밀 변수에 등록하세요. 같은 이름이 여러 개라면 자동 선택하지 않습니다.</p>';
+   for(const [law,label] of Object.entries(LAWS)){
+    const key=law==="facility"?"FACILITY_ROOT_ID":"CONSTRUCTION_ROOT_ID";
+    html+='<section><h3>'+esc(label)+'</h3><small>'+key+'</small>';
+    if(!roots[law].length)html+='<p>일치하는 폴더 없음 (소유 폴더인지 및 정확한 이름 확인)</p>';
+    for(const x of roots[law])html+='<p>'+esc(x.path)+'</p><input readonly aria-label="'+key+'" value="'+esc(x.id)+'">';
+    html+='</section>';
+   }
+   return page("MYBOX 폴더 연결 확인",html+'<a href="/">← 보고서업무</a>');
+  }
   if(u.pathname==="/api/status"&&req.method==="GET"){await service.scope("facility",[]);await service.scope("construction",[]);return json({connected:true,writes:env.ENABLE_WRITES==="true"})}
   if(u.pathname!=="/")fail(404,"없는 화면");
-  if(!law&&req.method==="GET")return page("보고서업무",'<small>'+esc(email)+' · '+(env.ENABLE_WRITES==="true"?"쓰기 허용":"읽기 전용 검증")+'</small><p><a href="/?law=facility">1.시특법</a><a href="/?law=construction">2.건진법</a></p>');
+  if(!law&&req.method==="GET")return page("보고서업무",'<small>'+esc(email)+' · '+(env.ENABLE_WRITES==="true"?"쓰기 허용":"읽기 전용 검증")+'</small><p><a href="/?law=facility">1.시특법</a><a href="/?law=construction">2.건진법</a></p>'+((env.ENABLE_WRITES!=="true"&&!(env.FACILITY_ROOT_ID&&env.CONSTRUCTION_ROOT_ID))?'<p><a href="/setup/mybox">MYBOX 폴더 연결 확인</a></p>':''));
   if(!Object.hasOwn(LAWS,law))fail(400,"업무 분류 선택 필요");
   const parent=await service.scope(law,ids),back=ids.length===2?link(law,region):ids.length===1?link(law):"/";
   if(req.method==="GET"&&u.searchParams.has("file"))return service.download(law,ids,u.searchParams.get("file"));
