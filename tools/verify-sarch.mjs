@@ -67,7 +67,7 @@ ok(home.includes('sarchInstallShare155')&&home.includes('beforeinstallprompt'),'
 checkInline(home,'index.html');
 for(const m of moduleChecks)ok(home.includes('href="./'+m.dir+'/'),m.dir+' home link preserved');
 ok(!home.includes('sarch-auth-v140')&&!home.includes('sarchAccountButton'),'login is still disabled');
-ok(home.includes('sarch-splash-v141.js'),'splash screen preserved');
+ok(!home.includes('sarch-splash-v141.js')&&!home.includes('sarch-splash-v141.css')&&!home.includes('sarchSplash141'),'startup splash removed from home');
 const shared=read('sarch-workspace-v142.js');
 scriptSyntax(shared,'sarch-workspace-v142.js');
 ok(shared.includes('navigator.canShare')&&shared.includes('navigator.share'),'native file sharing capability');
@@ -520,3 +520,5 @@ ok(home265.includes('id="sarchWorkChooser"')&&home265.includes('id="sarchFieldVi
 
 const camera266=read('schmidt/index.html');
 ok(camera266.includes('id="cameraRetry"')&&camera266.includes('v.playsInline=true')&&camera266.includes('function cameraLive()')&&camera266.includes('cameraSession===session')&&!camera266.includes("await $('cameraVideo').play().catch(()=>{})"),'equipment camera playback errors recover without losing the selected survey');
+
+ok(!read('seob-sw.js').includes('sarch-splash-v141'),'unused splash removed from offline preload');

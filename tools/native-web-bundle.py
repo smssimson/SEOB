@@ -29,11 +29,15 @@ def prepare(source, www):
         s=s.replace('location.href="./"+type.key+"/?sarch_received="','location.href="./"+type.key+"/index.html?sarch_received="')
         s=re.sub(r"(<head(?:\s[^>]*)?>)",r'\1<script>window.SARCHNativeRegisterWorker=function(){return Promise.reject(new Error("PWA worker disabled in APK"))}</script><script defer src="/native-bridge.js"></script>',s,count=1,flags=re.I)
         if page==app/"schmidt"/"index.html":
-            old="if(cameraStream&&cameraStream.active)return;"
+            old="if(!cameraActive||cameraStarting)return;"
             take="if(cameraBusy)return;let v=$('cameraVideo');"
-            assert old in s and take in s, "Equipment native camera integration needs review"
-            s=s.replace(old,"if(window.SARCHNative?.enabled){$('cameraHelp').textContent='촬영 버튼을 누르면 기기 카메라가 열리고 앨범에도 저장됩니다.';return;}"+old,1)
-            s=s.replace(take,"if(cameraBusy)return;if(window.SARCHNative?.enabled){$('photoInput').value='';$('photoInput').click();return;}let v=$('cameraVideo');",1)
+            assert s.count(old)==1 and s.count(take)==1, "Equipment native camera integration needs review"
+            # Native WebView uses the existing system-camera file picker, not HTML video.
+            # Enable the shutter without a preview and keep the existing photoTarget queue.
+            native_preview="if(window.SARCHNative?.enabled){cameraView('pending','촬영 버튼을 누르면 기기 카메라가 열리고 앨범에도 저장됩니다.');$('cameraTake').disabled=false;return;}"
+            native_take="if(cameraBusy)return;if(window.SARCHNative?.enabled){$('photoInput').value='';$('photoInput').click();return;}let v=$('cameraVideo');"
+            s=s.replace(old,old+native_preview,1)
+            s=s.replace(take,native_take,1)
         if page==app/"index.html":
             s=re.sub(r'<button\b[^>]*\bid="sarchInstallShare155"[^>]*>[\s\S]*?</button>',"",s,count=1)
             # Keep the home update control and bind to the installed native plugin.
@@ -52,6 +56,7 @@ def prepare(source, www):
         assert './'+m+'/index.html' in home,m
         assert 'href="../index.html"' in (app/m/"index.html").read_text(encoding="utf-8"),m
     assert '<base href="/SEOB/">' in home
+    assert "sarch-splash-v141" not in home, "Startup splash must be absent"
     assert 'location.replace("/SEOB/index.html")' not in home
     (www/"native-error.html").write_text("""<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S:ARCH</title><body style="background:#f2f5fa;color:#203750;font:16px sans-serif;padding:28px"><h2>S:ARCH 시작 오류</h2><p>앱 화면을 불러오지 못했습니다. 현장자료는 삭제하지 마세요.</p><a href="/index.html">다시 열기</a></body></html>""",encoding="utf-8")
     return int(json.loads((app/"version.json").read_text())["version"])
