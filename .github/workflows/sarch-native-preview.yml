@@ -122,6 +122,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           python -m pip install websocket-client
       - name: Boot APK and verify actual Android WebView
+        timeout-minutes: 12
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -129,7 +130,10 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-boot-timeout: 300
+          cores: 2
+          ram-size: 2048M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics
           script: |
-            adb install native-app/artifacts/SARCH-v277-MYBOX-preview.apk
-            python native-app/android-smoke.py || { adb logcat -d -t 1800; exit 1; }
+            timeout 90s adb install native-app/artifacts/SARCH-v277-MYBOX-preview.apk
+            timeout 420s python -u native-app/android-smoke.py || { rc=$?; timeout 8s adb devices -l || true; timeout 15s adb logcat -d -t 1800 || true; exit "$rc"; }

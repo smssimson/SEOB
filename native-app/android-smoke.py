@@ -28,7 +28,13 @@ def wait(expr,seconds=95):
     while time.monotonic()<end:
         try:
             if evaljs(expr):return
-        except Exception as e:last=e
+        except Exception as e:
+            last=e
+            try:
+                if adb("get-state")!="device":
+                    raise RuntimeError("Android emulator disconnected")
+            except (subprocess.SubprocessError, RuntimeError) as disconnected:
+                raise RuntimeError("Android emulator disconnected during WebView test") from disconnected
         time.sleep(1.5)
     raise AssertionError("WebView failed: "+expr+" | "+str(last))
 def navigate(expr):
