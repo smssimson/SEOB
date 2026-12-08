@@ -31,6 +31,17 @@ public class SarchMybox extends Plugin {
     static final String PATH="/cdn-cgi/access/oauth/";
     private static final ExecutorService io=Executors.newSingleThreadExecutor();
     private static final SecureRandom random=new SecureRandom();
+    private static final java.util.concurrent.atomic.AtomicReference<Uri> callback=new java.util.concurrent.atomic.AtomicReference<>();
+    static boolean captureCallback(Uri u){
+        if(u==null||!u.isHierarchical()||!"com.sarch.fieldwork".equals(u.getScheme())||u.getAuthority()!=null||!"/oauth2redirect".equals(u.getEncodedPath())||u.getFragment()!=null)return false;
+        if(u.getQueryParameter("state")==null)return false;
+        callback.set(u);return true;
+    }
+    private static class PendingLogin extends IOException {}
+    private static class OAuthStage extends IOException {
+        final String stage;
+        OAuthStage(String s){super(s);stage=s;}
+    }
     private static class HttpFailure extends IOException {
         final int code; HttpFailure(int c){super("HTTP "+c);code=c;}
     }
@@ -95,16 +106,20 @@ public class SarchMybox extends Plugin {
         data.remove("state");data.remove("verifier");data.remove("pendingAt");save(data);
     }
     private void consumeCallback(JSONObject data)throws Exception{
-        Intent intent=getActivity().getIntent();Uri u=intent==null?null:intent.getData();
-        if(u==null||!REDIRECT.equals(u.buildUpon().clearQuery().fragment(null).build().toString()))return;
-        // Consume once. Only a matching, recent state can authorize token exchange.
-        intent.setData(null);
+        Uri u=callback.getAndSet(null);
+        if(u==null){
+            if(!data.optString("state").isEmpty()&&System.currentTimeMillis()-data.optLong("pendingAt")<10*60*1000)throw new PendingLogin();
+            return;
+        }
         String expected=data.optString("state"),actual=u.getQueryParameter("state");
-        if(expected.isEmpty()||!expected.equals(actual)||System.currentTimeMillis()-data.optLong("pendingAt")>10*60*1000)return;
+        if(expected.isEmpty()||!MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),actual.getBytes(StandardCharsets.UTF_8))||System.currentTimeMillis()-data.optLong("pendingAt")>10*60*1000)throw new OAuthStage("CALLBACK_STATE");
         String code=u.getQueryParameter("code"),verifier=data.optString("verifier");
         data.remove("state");data.remove("verifier");data.remove("pendingAt");save(data);
-        if(code==null||code.isEmpty()||verifier.isEmpty()||u.getQueryParameter("error")!=null)throw new AuthRequired();
-        acceptToken(data,token("grant_type","authorization_code","client_id",data.getString("client"),"code",code,"redirect_uri",REDIRECT,"code_verifier",verifier));
+        if(code==null||code.isEmpty()||verifier.isEmpty()||u.getQueryParameter("error")!=null)throw new OAuthStage("CALLBACK_DENIED");
+        try{
+            acceptToken(data,token("grant_type","authorization_code","client_id",data.getString("client"),"code",code,"redirect_uri",REDIRECT,"code_verifier",verifier,"resource",ORIGIN));
+        }catch(HttpFailure e){throw new OAuthStage("TOKEN_HTTP_"+e.code);}
+         catch(Exception e){throw new OAuthStage("TOKEN_RESPONSE");}
     }
     private void refresh(JSONObject data)throws Exception{
         String r=data.optString("refresh");if(r.isEmpty())throw new AuthRequired();
@@ -112,13 +127,15 @@ public class SarchMybox extends Plugin {
         catch(HttpFailure e){if(e.code==400||e.code==401){data.remove("access");data.remove("refresh");data.remove("until");save(data);throw new AuthRequired();}throw e;}
     }
     private void fail(PluginCall call,Exception e){
-        if(e instanceof AuthRequired)call.reject("로그인이 필요합니다.","AUTH_REQUIRED");
+        if(e instanceof PendingLogin)call.reject("브라우저 인증 복귀를 기다리고 있습니다.","AUTH_PENDING");
+        else if(e instanceof OAuthStage)call.reject("인증 단계 오류",((OAuthStage)e).stage);
+        else if(e instanceof AuthRequired)call.reject("로그인이 필요합니다.","AUTH_REQUIRED");
         else if(e instanceof HttpFailure)call.reject("MYBOX 요청 실패 (HTTP "+((HttpFailure)e).code+")","HTTP_"+((HttpFailure)e).code);
         else call.reject("MYBOX 연결을 확인해 주세요.","CONNECTION");
     }
     @PluginMethod public void login(PluginCall call){
         io.execute(()->{try{
-            JSONObject data=read();consumeCallback(data);
+            JSONObject data=read();try{consumeCallback(data);}catch(PendingLogin ignored){}
             if(data.optLong("until")>System.currentTimeMillis()+30000){call.resolve();return;}
             if(!data.optString("refresh").isEmpty()){try{refresh(data);call.resolve();return;}catch(AuthRequired ignored){}}
             if(data.optString("client").isEmpty()){
@@ -134,7 +151,13 @@ public class SarchMybox extends Plugin {
             do{verifier=nonce();challenge=b64(MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)));}while(!Character.isLetterOrDigit(challenge.charAt(0)));
             String state=nonce();data.put("state",state).put("verifier",verifier).put("pendingAt",System.currentTimeMillis());save(data);
             String uri=ISSUER+PATH+"authorization?"+form("client_id",data.getString("client"),"redirect_uri",REDIRECT,"response_type","code","code_challenge",challenge,"code_challenge_method","S256","resource",ORIGIN,"state",state);
-            getActivity().runOnUiThread(()->{try{getActivity().startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(uri)));call.resolve();}catch(Exception e){fail(call,e);}});
+            getActivity().runOnUiThread(()->{try{
+                Intent browser=new Intent(Intent.ACTION_VIEW,Uri.parse(uri));browser.addCategory(Intent.CATEGORY_BROWSABLE);
+                // Prefer Chrome when installed; otherwise use the configured browser.
+                try{getActivity().startActivity(new Intent(browser).setPackage("com.android.chrome"));}
+                catch(android.content.ActivityNotFoundException unavailable){getActivity().startActivity(browser);}
+                call.resolve();
+            }catch(Exception e){fail(call,e);}});
         }catch(Exception e){fail(call,e);}});
     }
     @PluginMethod public void list(PluginCall call){
@@ -146,7 +169,12 @@ public class SarchMybox extends Plugin {
             String url=ORIGIN+"/api/workspace?"+form("law",law,"region",region,"site",site);
             JSONObject result;
             try{result=request(url,"GET",null,null,data.getString("access"));}
-            catch(HttpFailure e){if(e.code!=401)throw e;refresh(data);result=request(url,"GET",null,null,data.getString("access"));}
+            catch(HttpFailure e){
+                if(e.code!=401)throw new OAuthStage("API_HTTP_"+e.code);
+                refresh(data);
+                try{result=request(url,"GET",null,null,data.getString("access"));}
+                catch(HttpFailure again){throw new OAuthStage("API_HTTP_"+again.code);}
+            }
             if(result.optInt("protocol")!=1||!law.equals(result.optString("law"))||!region.equals(result.optString("region"))||!site.equals(result.optString("site"))||!result.optBoolean("readOnly")||result.optJSONArray("items")==null)throw new IOException("workspace response");
             // Only scoped list data crosses the WebView bridge. OAuth secrets stay native.
             call.resolve(new JSObject().put("protocol",1).put("law",law).put("region",region).put("site",site).put("readOnly",true).put("items",result.getJSONArray("items")));

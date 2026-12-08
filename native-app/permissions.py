@@ -15,7 +15,9 @@ if platform=="android":
             root.insert(0,el)
     activity=next(x for x in root.find("application").findall("activity") if x.get("{"+ns+"}name","").endswith("MainActivity"))
     activity.set("{"+ns+"}launchMode","singleTask")
-    filt=ET.SubElement(activity,"intent-filter")
+    # Dedicated callback activity: OAuth parameters never enter Capacitor's WebView.
+    callback=ET.SubElement(root.find("application"),"activity",{"{"+ns+"}name":"com.sarch.fieldwork.MyboxCallbackActivity","{"+ns+"}exported":"true","{"+ns+"}noHistory":"true","{"+ns+"}excludeFromRecents":"true","{"+ns+"}theme":"@android:style/Theme.NoDisplay"})
+    filt=ET.SubElement(callback,"intent-filter")
     ET.SubElement(filt,"action",{"{"+ns+"}name":"android.intent.action.VIEW"})
     for cat in ("android.intent.category.DEFAULT","android.intent.category.BROWSABLE"): ET.SubElement(filt,"category",{"{"+ns+"}name":cat})
     ET.SubElement(filt,"data",{"{"+ns+"}scheme":"com.sarch.fieldwork"})

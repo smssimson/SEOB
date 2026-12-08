@@ -110,6 +110,18 @@ public class MainActivity extends BridgeActivity {
         // The actual home is embedded at both root and /SEOB/index.html.
         clock.removeCallbacksAndMessages(null);clock.postDelayed(this::probe,700);
     }
-    @Override public void onNewIntent(android.content.Intent intent){super.onNewIntent(intent);setIntent(intent);}
+    @Override public void onNewIntent(android.content.Intent intent){
+        if(SarchMybox.captureCallback(intent.getData()))intent.setData(null);
+        setIntent(intent);super.onNewIntent(intent);
+        signalMyboxReturn();
+    }
+    @Override public void onResume(){super.onResume();signalMyboxReturn();}
+    private void signalMyboxReturn(){
+        if(getBridge()!=null&&getBridge().getWebView()!=null)
+            getBridge().getWebView().postDelayed(()->{
+                if(!isDestroyed()&&getBridge()!=null)
+                    getBridge().getWebView().evaluateJavascript("window.dispatchEvent(new Event('sarch-mybox-return'))",null);
+            },350);
+    }
     @Override public void onDestroy(){clock.removeCallbacksAndMessages(null);super.onDestroy();}
 }
