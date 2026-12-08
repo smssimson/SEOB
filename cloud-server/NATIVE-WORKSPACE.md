@@ -18,3 +18,6 @@
 
 ## Emulator retry 2
 - Run 47993612168: APK build, installation, and real native home startup passed; first subsequent WebView CDP /json query timed out, while adb still reported device connected. No successful MYBOX screen or four-module test yet. Reuse debugger connection, bounded retries for transient CDP queries, test native MYBOX authentication-required state first, retain all four module checks. No production or Cloudflare changes.
+
+## 2026-12-08 overlay readiness and native-only preview
+- Production v278 (ddf011bd45ceac1e88f103214fd2675527da4f90) Pages and Browser QA succeeded; user confirmed app installation. Preview run 47995378222 built and installed but DOM-ready check preceded HOME_READY log; overlay closure and subsequent module checks were not proven. Serialize native JS startup probes, use elapsed-time recovery and generation guards; explicitly await the actual native HOME_READY event in smoke test. Native preview intercepts MYBOX links, disallows write actions, uses live Capacitor bridge lookup and reload on app focus. Actual OAuth/refresh and MYBOX list on Galaxy Tab still require user login. Do not replace existing signed APK. Main remains v278. No production server change.

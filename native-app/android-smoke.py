@@ -60,11 +60,16 @@ adb("logcat","-c")
 adb("shell","am","start","-W","-n",PKG+"/com.sarch.fieldwork.MainActivity")
 home="document.readyState!=='loading' && document.querySelectorAll('.module').length===4 && !!window.SARCHNative?.enabled && document.querySelector('.module').getBoundingClientRect().width>0"
 wait(home)
-assert "HOME_READY" in adb("logcat","-d","-s","SARCH:I"),"Native startup overlay did not clear"
+# DOM readiness can precede Android's asynchronous overlay callback.
+deadline=time.monotonic()+55
+while time.monotonic()<deadline:
+    if "HOME_READY" in adb("logcat","-d","-s","SARCH:I"):break
+    time.sleep(1)
+else:raise AssertionError("Native startup overlay did not clear")
 print("Android home rendered with native bridge",flush=True)
 # Verify real native plugin path with a fresh, unauthenticated install: no browser opens.
 navigate("location.hash='#report'")
-wait("document.getElementById('rpMyboxFacility')?.getBoundingClientRect().width>0")
+wait("document.getElementById('rpMyboxFacility')?.getBoundingClientRect().width>0 && !!document.getElementById('rpNativeWorkspace')")
 wait("window.Capacitor.isPluginAvailable('SarchMybox')")
 navigate("document.getElementById('rpMyboxConstruction').click()")
 wait("!document.getElementById('rpNativeWorkspace').hidden && document.getElementById('rpNativeWorkspaceStatus').textContent.includes('로그인')")

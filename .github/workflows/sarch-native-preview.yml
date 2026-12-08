@@ -136,4 +136,4 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics
           script: |
             timeout 90s adb install native-app/artifacts/SARCH-v277-MYBOX-preview.apk
-            timeout 420s python -u native-app/android-smoke.py || { rc=$?; timeout 8s adb devices -l || true; timeout 15s adb logcat -d -t 1800 || true; exit "$rc"; }
+            timeout 480s python -u native-app/android-smoke.py || { rc=$?; timeout 8s adb devices -l || true; timeout 15s adb logcat -d -t 1800 || true; exit "$rc"; }

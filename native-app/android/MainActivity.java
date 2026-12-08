@@ -26,7 +26,9 @@ public class MainActivity extends BridgeActivity {
     private final int navy=Color.rgb(32,37,43);
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
     private Button retry;
-    private int ticks=0;
+    private long probeStarted=0;
+    private int probeGeneration=0;
+    private boolean probePending=false;
     private boolean ready=false,retried=false;
     @Override protected void onCreate(Bundle state){
         SarchUpdate.chooseStartup(this);
@@ -70,25 +72,37 @@ public class MainActivity extends BridgeActivity {
         retry.setOnClickListener(v->recover());
         startup.addView(status);startup.addView(retry);
         addContentView(startup,new FrameLayout.LayoutParams(-1,-1));
+        probeStarted=android.os.SystemClock.elapsedRealtime();
         clock.postDelayed(this::probe,350);
     }
     private void probe(){
         if(ready||isFinishing()||isDestroyed()||getBridge()==null)return;
-        ticks++;
-        getBridge().getWebView().evaluateJavascript(
-            "(function(){try{return document.readyState!=='loading'&&document.querySelectorAll('.module').length===4&&document.querySelector('.module').getBoundingClientRect().width>0}catch(e){return false}})()",
-            value->{if("true".equals(value)&&!ready){ready=true;startup.setVisibility(View.GONE);getBridge().getWebView().setBackgroundColor(Color.TRANSPARENT);android.util.Log.i("SARCH","HOME_READY");}}
-        );
-        if(ticks==24&&!retried){recover();return;}
-        if(ticks>=24){
+        if(android.os.SystemClock.elapsedRealtime()-probeStarted>=45000){
+            if(!retried){recover();return;}
+            ++probeGeneration;probePending=false;
             status.setVisibility(View.VISIBLE);
-            status.setText("시작 화면을 불러오지 못했습니다.\n자료는 삭제하지 않았습니다.\n"+getBridge().getWebView().getUrl());
+            status.setText("시작 화면을 불러오지 못했습니다.\n자료는 삭제하지 않았습니다.");
             retry.setVisibility(View.VISIBLE);return;
         }
-        clock.postDelayed(this::probe,500);
+        // Slow devices must not accumulate overlapping evaluateJavascript callbacks.
+        if(!probePending){
+            probePending=true;final int generation=probeGeneration;
+            getBridge().getWebView().evaluateJavascript(
+                "(function(){try{return document.readyState!=='loading'&&document.querySelectorAll('.module').length===4&&document.querySelector('.module').getBoundingClientRect().width>0&&!!window.SARCHNative?.enabled}catch(e){return false}})()",
+                value->{
+                    if(generation!=probeGeneration||isDestroyed())return;
+                    probePending=false;
+                    if("true".equals(value)&&!ready){
+                        ready=true;startup.setVisibility(View.GONE);
+                        getBridge().getWebView().setBackgroundColor(Color.TRANSPARENT);
+                        android.util.Log.i("SARCH","HOME_READY");
+                    }
+                });
+        }
+        if(!ready)clock.postDelayed(this::probe,500);
     }
     private void recover(){
-        retried=true;ticks=0;ready=false;
+        retried=true;ready=false;++probeGeneration;probePending=false;probeStarted=android.os.SystemClock.elapsedRealtime();
         startup.setVisibility(View.VISIBLE);retry.setVisibility(View.GONE);
         status.setVisibility(View.GONE);
         SarchUpdate.rejectTrial(this);

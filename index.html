@@ -198,6 +198,8 @@ window.addEventListener("hashchange",render);render();
  const login=document.createElement("button");login.type="button";login.textContent="회사 계정 인증";login.hidden=true;nav.append(login);
  login.addEventListener("click",async()=>{login.disabled=true;try{await window.Capacitor.Plugins.SarchMybox.login();status.textContent="인증을 완료하면 앱으로 돌아옵니다. 돌아온 뒤 다시 조회해 주세요.";}catch(e){status.textContent="인증 연결 실패 · 다시 시도해 주세요."}finally{login.disabled=false}});
  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state&&visible())load(state)});
+ window.addEventListener("focus",()=>{if(state&&visible()&&!login.disabled)load(state)});
+ root.querySelectorAll(".rp-dash-main span").forEach(el=>el.textContent="›");
  function close(){++seq;state=null;panel.hidden=true;root.hidden=false;list.replaceChildren();status.textContent=""}
  function visible(){return !panel.hidden&&location.hash.startsWith("#report")&&!location.hash.startsWith("#report/local")}
  async function load(next){
@@ -205,8 +207,8 @@ window.addEventListener("hashchange",render);render();
   title.textContent=labels[next.law]+" / "+(next.regionName||"지역 선택")+(next.siteName?" / "+next.siteName:"");
   list.replaceChildren();status.textContent="MYBOX 목록 조회 중…";
   try{
-   const bridge=cap?.Plugins?.SarchMybox;
-   if(typeof cap?.isPluginAvailable!=="function"||!cap.isPluginAvailable("SarchMybox")||typeof bridge?.list!=="function")throw Error("bridge");
+   const activeCap=window.Capacitor,bridge=activeCap?.Plugins?.SarchMybox;
+   if(typeof activeCap?.isPluginAvailable!=="function"||!activeCap.isPluginAvailable("SarchMybox")||typeof bridge?.list!=="function")throw Error("bridge");
    const res=await bridge.list({law:next.law,region:next.region||"",site:next.site||""});
    if(id!==seq||!visible())return;
    if(!res||res.protocol!==1||res.law!==next.law||res.region!==(next.region||"")||res.site!==(next.site||"")||res.readOnly!==true||!Array.isArray(res.items))throw Error("response");
@@ -224,8 +226,11 @@ window.addEventListener("hashchange",render);render();
  root.addEventListener("click",event=>{
   const a=event.target.closest?.("a[href]");if(!a||event.defaultPrevented||event.button!==0)return;
   let u;try{u=new URL(a.href)}catch{return}
-  if(u.origin!=="https://sarch-mybox.smssimson.workers.dev"||u.pathname!=="/"||u.hash||!Object.hasOwn(labels,u.searchParams.get("law")))return;
-  event.preventDefault();load({law:u.searchParams.get("law")});
+  if(u.origin!=="https://sarch-mybox.smssimson.workers.dev")return;
+  event.preventDefault();
+  if(u.hash){alert("현재 MYBOX 조회 전용 시험판입니다. 새 지역 생성은 지원하지 않습니다.");return;}
+  if(u.pathname!=="/"||!Object.hasOwn(labels,u.searchParams.get("law"))){alert("지역 보기를 눌러 앱 내부에서 연결 상태를 확인하세요.");return;}
+  load({law:u.searchParams.get("law")});
  });
  window.addEventListener("hashchange",()=>{if(state)close();});
 })();
