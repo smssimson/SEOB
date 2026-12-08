@@ -91,7 +91,7 @@ export function createService(env,fetcher=workerFetch){
   if(!found)fail(503,"저장 응답은 받았지만 목록 확인 전입니다. 다시 조회해 주세요.");
   return found;
  }
- async function download(law,ids,fileId){if(ids.length!==2)fail(400,"현장 선택 필요");const parent=await scope(law,ids),m=await meta(fileId);if(m.type!=="file"||m.resourceId!==fileId||m.parentId!==parent)fail(403,"승인된 현장 파일 아님");
+ async function download(law,ids,fileId){if(ids.length>20)fail(400,"폴더 경로 확인 필요");const parent=await scope(law,ids),m=await meta(fileId);if(m.type!=="file"||m.resourceId!==fileId||m.parentId!==parent)fail(403,"승인된 현장 파일 아님");
   const d=await api("/drive/files/"+encodeURIComponent(fileId)+"/download");const url=new URL(d.downloadUrl);if(url.protocol!=="https:"||url.username||url.password)fail(502,"다운로드 주소 오류");
   const r=await fetcher(url,{redirect:"error"});if(!r.ok)fail(502,"파일 조회 실패");
   return new Response(r.body,{headers:{"Content-Type":"application/octet-stream","Content-Disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(String(m.name)).replace(/['()]/g,c=>"%"+c.charCodeAt(0).toString(16)),"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
@@ -122,6 +122,54 @@ export async function handle(req,env,fetcher=workerFetch,ctx){
    return page("MYBOX 폴더 연결 확인",html+'<a href="/">← 보고서업무</a>');
   }
   if(u.pathname==="/api/status"&&req.method==="GET"){await service.scope("facility",[]);await service.scope("construction",[]);return json({connected:true,writes:env.ENABLE_WRITES==="true"})}
+  // OAuth HTTPS return: browser user gesture opens the isolated Android receiver.
+  if(u.pathname==="/oauth/android-return"){
+   if(req.method!=="GET")fail(405,"GET only");
+   const q=u.searchParams,state=q.get("state")||"",code=q.get("code")||"",error=q.get("error")||"";
+   if(q.getAll("state").length!==1||q.getAll("code").length>1||q.getAll("error").length>1||! /^(?:[A-Za-z0-9_-]{43}|[MPN][A-Za-z0-9_-]{43})$/.test(state)||code.length>4096||Boolean(code)===Boolean(error))fail(400,"인증 응답이 없거나 올바르지 않습니다. 앱에서 다시 인증하세요.");
+   const payload=new URLSearchParams({state});if(code)payload.set("code",code);else payload.set("error","access_denied");
+   const suffix="auth/oauth2redirect?"+payload.toString();
+   const pkg=state.length===43?"com.sarch.fieldwork.myboxpreview280":({M:"com.sarch.fieldwork.myboxpreview281",P:"com.sarch.fieldwork",N:"com.sarch.fieldwork.next"})[state[0]];
+   const app=pkg+"://"+suffix;
+   const chrome="intent://"+suffix+"#Intent;scheme="+pkg+";package="+pkg+";end";
+   const body='<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>S:ARCH 앱으로 돌아가기</title><style>body{font:16px system-ui,sans-serif;background:#20252b;color:#f5f5f5;padding:28px;max-width:480px;margin:auto}a{display:block;padding:16px;margin:18px 0;border-radius:12px;background:#2361c7;color:white;text-align:center;text-decoration:none}p{line-height:1.7}</style><h2>S:ARCH MYBOX 인증</h2><p>아래 버튼을 직접 눌러 S:ARCH 앱으로 돌아가세요.</p><a href="'+esc(chrome)+'">S:ARCH 앱으로 돌아가기</a><a href="'+esc(app)+'">다른 브라우저에서 앱 열기</a><p>앱에서 지역 목록을 확인하세요. 기존 현장자료는 변경되지 않습니다.</p></html>';
+   return new Response(body,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});
+  }
+  // Read-only application transport. Access identity and exact folder scope are still mandatory.
+  if(u.pathname==="/api/workspace"){
+   if(req.method!=="GET")fail(405,"목록 조회만 지원합니다.");
+   if(!Object.hasOwn(LAWS,law))fail(400,"업무 분류 선택 필요");
+   if(u.searchParams.has("path")){
+    if(region||site||u.searchParams.getAll("path").length!==1)fail(400,"경로 중복");
+    let path;try{path=JSON.parse(u.searchParams.get("path"))}catch{fail(400,"잘못된 폴더 경로")}
+    if(!Array.isArray(path)||path.length>20||!path.every(ident)||new Set(path).size!==path.length)fail(400,"폴더 경로 확인 필요");
+    const parent=await service.scope(law,path);
+    const items=(await service.list(parent)).filter(x=>x.type==="folder"||x.type==="file").map(x=>({id:x.id,name:String(x.name??""),type:x.type})).sort((a,b)=>(a.type===b.type?0:a.type==="folder"?-1:1)||a.name.localeCompare(b.name,"ko"));
+    return json({protocol:2,law,path,items,readOnly:true});
+   }
+   const parent=await service.scope(law,ids);
+   const items=(await service.list(parent)).filter(x=>x.type===(ids.length===2?"file":"folder")).map(x=>({id:x.id,name:String(x.name??""),type:x.type}));
+   return json({protocol:1,law,region,site,items,readOnly:true});
+  }
+  // Nested read-only browser fallback for the existing original APK.
+  if(u.pathname==="/browse"){
+   if(req.method!=="GET")fail(405,"목록 조회만 지원합니다.");
+   if(!Object.hasOwn(LAWS,law)||region||site||u.searchParams.getAll("path").length!==1)fail(400,"업무 경로 확인 필요");
+   let path;try{path=JSON.parse(u.searchParams.get("path"))}catch{fail(400,"잘못된 폴더 경로")}
+   if(!Array.isArray(path)||path.length>20||!path.every(ident)||new Set(path).size!==path.length)fail(400,"폴더 경로 확인 필요");
+   const parent=await service.scope(law,path);
+   if(u.searchParams.has("file"))return service.download(law,path,u.searchParams.get("file"));
+   const url=p=>"/browse?"+new URLSearchParams({law,path:JSON.stringify(p)});
+   let html='<a href="'+esc(path.length?url(path.slice(0,-1)):"/?law="+law)+'">← 이전</a><small>읽기 전용</small><ul>';
+   const items=(await service.list(parent)).filter(x=>x.type==="folder"||x.type==="file");
+   for(const x of items){
+    if(x.type==="folder"&&path.length<20)html+='<li><a href="'+esc(url([...path,x.id]))+'">📁 '+esc(x.name)+'</a></li>';
+    else if(x.type==="file")html+='<li><a href="'+esc(url(path)+"&file="+encodeURIComponent(x.id))+'">📄 '+esc(x.name)+'</a></li>';
+    else html+='<li>'+esc(x.name)+'</li>';
+   }
+   if(!items.length)html+='<li>등록된 자료가 없습니다.</li>';
+   return page(LAWS[law]+" · 자료 조회",html+"</ul>");
+  }
   if(u.pathname!=="/")fail(404,"없는 화면");
   if(!law&&req.method==="GET")return page("보고서업무",'<small>'+esc(email)+' · '+(env.ENABLE_WRITES==="true"?"쓰기 허용":"읽기 전용 검증")+'</small><p><a href="/?law=facility">1.시특법</a><a href="/?law=construction">2.건진법</a></p>'+((env.ENABLE_WRITES!=="true"&&!(env.FACILITY_ROOT_ID&&env.CONSTRUCTION_ROOT_ID))?'<p><a href="/setup/mybox">MYBOX 폴더 연결 확인</a></p>':''));
   if(!Object.hasOwn(LAWS,law))fail(400,"업무 분류 선택 필요");
@@ -136,7 +184,7 @@ export async function handle(req,env,fetcher=workerFetch,ctx){
   }
   const items=await service.list(parent),write=env.ENABLE_WRITES==="true",href=link(law,region,site);
   let content='<a href="'+esc(back)+'">← 이전</a><small>'+esc(email)+' · '+(write?"공동 작업":"읽기 전용 검증")+'</small><ul>';
-  for(const x of items){if(ids.length<2&&x.type==="folder")content+='<li><a href="'+esc(ids.length===0?link(law,x.id):link(law,region,x.id))+'">'+esc(x.name)+'</a></li>';else if(ids.length===2&&x.type==="file")content+='<li><a href="'+esc(href+"&file="+encodeURIComponent(x.id))+'">'+esc(x.name)+'</a> <small>'+esc(x.modifiedAt)+'</small></li>'}
+  for(const x of items){if(ids.length<2&&x.type==="folder")content+='<li><a href="'+esc(ids.length===0?link(law,x.id):link(law,region,x.id))+'">'+esc(x.name)+'</a></li>';else if(x.type==="folder")content+='<li><a href="'+esc("/browse?"+new URLSearchParams({law,path:JSON.stringify([...ids,x.id])}))+'">📁 '+esc(x.name)+"</a></li>";else if(x.type==="file")content+='<li><a href="'+esc(href+"&file="+encodeURIComponent(x.id))+'">'+esc(x.name)+'</a> <small>'+esc(x.modifiedAt)+'</small></li>'}
   content+='</ul>';
   if(write&&ids.length<2)content+='<section><form method="post" action="'+esc(href)+'"><input type="hidden" name="action" value="folder"><label>'+(!region?"새 지역":"새 현장")+'<input name="name" required maxlength="100"></label><button>생성</button></form></section>';
   if(write&&ids.length===2)content+='<section><form method="post" action="'+esc(href)+'"><input type="hidden" name="action" value="draft"><label>보고서 제목<input name="title" required maxlength="100"></label><label>보고서 내용<textarea name="notes" required maxlength="200000"></textarea></label><small>새 버전으로 저장하며 기존 파일을 덮어쓰지 않습니다.</small><br><button>새 초안 저장</button></form></section>';
