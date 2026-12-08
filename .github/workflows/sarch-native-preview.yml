@@ -1,0 +1,118 @@
+name: SARCH native MYBOX preview
+on:
+  push:
+    branches: [mybox-native-workspace]
+    paths:
+      - 'native-app/**'
+      - '.github/workflows/sarch-native.yml'
+  workflow_dispatch:
+concurrency:
+  group: sarch-native-brand-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  android:
+    if: github.ref == 'refs/heads/mybox-native-workspace'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare bundled web app and install dependencies
+        run: |
+          python -m pip install pillow
+          python native-app/prepare.py
+          cd native-app/build
+          npm install --no-audit --no-fund
+          python ../patch_camera_gallery.py
+          npm run bundle
+          npx cap add android
+          python ../permissions.py android
+          npx cap sync android
+          cp ../android/*.java android/app/src/main/java/com/sarch/fieldwork/
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('android/app/build.gradle')
+          s=p.read_text()
+          s,n=re.subn(r'\bversionCode\s+\d+', 'versionCode 277',s,count=1)
+          assert n == 1, 'versionCode not found'
+          s,n=re.subn(r'\bversionName\s+[\"\'][^\"\']+[\"\']', 'versionName "1.0.277"',s,count=1)
+          assert n == 1, 'versionName not found'
+          p.write_text(s)
+          PY
+      - name: Build Android test APK
+        working-directory: native-app/build/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          mkdir -p "$GITHUB_WORKSPACE/native-app/artifacts"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/native-app/artifacts/SARCH-v277-MYBOX-preview.apk"
+      - name: Verify bundled APK startup paths and native camera
+        run: |
+          python - <<'PY'
+          import zipfile,json
+          p='native-app/artifacts/SARCH-v277-MYBOX-preview.apk'
+          with zipfile.ZipFile(p) as z:
+              root='assets/public/'
+              cfg=json.loads(z.read('assets/capacitor.config.json'))
+              assert 'appStartPath' not in cfg['server'] and cfg['server']['html5mode'] is False
+              assert cfg['server']['hostname']=='localhost'
+              assert cfg['appId']=='com.sarch.fieldwork'
+              home=z.read(root+'SEOB/index.html').decode()
+              assert '<base href="/SEOB/">' in z.read(root+'index.html').decode()
+              assert 'class="module' in z.read(root+'index.html').decode()
+              assert 'location.replace("/SEOB/index.html")' not in z.read(root+'index.html').decode()
+              for m in ('survey','drawing','schmidt','tilt'):
+                  assert './'+m+'/index.html' in home, m
+                  page=z.read(root+'SEOB/'+m+'/index.html').decode()
+                  assert 'href="../index.html"' in page,m
+                  assert '/native-bridge.js' in page,m
+              bridge=z.read(root+'native-bridge.js').decode()
+              assert 'saveToGallery' in bridge
+              assert '기기 앨범에 저장되었습니다.' not in bridge
+              assert 'sarch-native-workspace-preview' in home
+              assert 'SarchMybox' in bridge
+              assert json.loads(z.read(root+'SEOB/version.json'))['version']==276
+              assert 'SARCHNativeRegisterWorker' in bridge
+              assert 'SarchUpdate' in bridge
+              print('APK startup path, four modules, native gallery bridge verified')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SARCH-v277-MYBOX-preview-Android
+          path: native-app/artifacts/SARCH-v277-MYBOX-preview.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Inspect candidate signing certificate
+        run: |
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          "$APKSIGNER" verify --print-certs native-app/artifacts/SARCH-v277-MYBOX-preview.apk
+      - name: Enable emulator hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          python -m pip install websocket-client
+      - name: Boot APK and verify actual Android WebView
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install native-app/artifacts/SARCH-v277-MYBOX-preview.apk
+            python native-app/android-smoke.py || { adb logcat -d -t 1800; exit 1; }

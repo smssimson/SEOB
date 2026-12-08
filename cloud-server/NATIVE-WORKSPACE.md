@@ -4,3 +4,7 @@
 - 다음 필수 작업: 실제 Android 네이티브 소스에서 SarchMybox 플러그인 구현 및 등록. list({law,region,site})는 고정 HTTPS 서버의 /api/workspace만 호출하고 응답 JSON을 전달한다. Cloudflare Managed OAuth 등 사용자 기반 인증의 공식 지원 여부 및 실제 Worker ctx.access 호환성을 검증한 뒤, OAuth 인증 및 갱신을 네이티브에서 구현하고 토큰은 Android 보안 저장소에서만 관리한다. 초기 인증이 필요할 수 있으나 지역 조회마다 브라우저를 열지 않는다. 공유 서비스 토큰/PAT의 APK 삽입 금지. 인증 실패 시 목록 대신 오류 표시. 
 - Cloudflare Worker 배포 권한 및 실제 APK 네이티브 프로젝트 미확보. 운영 Worker 설정은 변경하지 않았으며 main에 병합 금지. 승인된 테스트 계정으로 인증/지역·현장 조회, 기기 회귀 및 기존 자료 유지 검증 후 릴리스 버전 전체 동기화 필요.
 - 기존 네이티브 브리지의 서명/패키지명/업데이트 경로를 유지해야 기존 사용자 자료 보호가 가능하다.
+
+## Android OAuth candidate
+- Redirect URI: `com.sarch.fieldwork:/oauth2redirect` (one slash after colon; exact match). Team host fixed to the previously shown Cloudflare team. Native plugin uses public dynamic registration, S256 PKCE, state verification, system browser only for interactive authentication, AES-GCM Android Keystore storage, serialized refresh and read-only scoped list calls. No token exposed to the WebView. Actual OAuth discovery/registration, Access ctx.access with bearer credentials, installed-device behavior remain unverified.
+- Candidate debug build is not a signed upgrade; do not replace production or uninstall any installed APK. No write operations.

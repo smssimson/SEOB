@@ -195,10 +195,13 @@ window.addEventListener("hashchange",render);render();
  back.type=retry.type="button";back.textContent="← 이전";retry.textContent="다시 조회";title.textContent="지역 선택";status.id="rpNativeWorkspaceStatus";status.setAttribute("role","status");status.setAttribute("aria-live","polite");list.id="rpNativeWorkspaceList";
  nav.append(back,retry);panel.append(nav,title,status,list);root.after(panel);
  let state=null,seq=0;
+ const login=document.createElement("button");login.type="button";login.textContent="회사 계정 인증";login.hidden=true;nav.append(login);
+ login.addEventListener("click",async()=>{login.disabled=true;try{await window.Capacitor.Plugins.SarchMybox.login();status.textContent="인증을 완료하면 앱으로 돌아옵니다. 돌아온 뒤 다시 조회해 주세요.";}catch(e){status.textContent="인증 연결 실패 · 다시 시도해 주세요."}finally{login.disabled=false}});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state&&visible())load(state)});
  function close(){++seq;state=null;panel.hidden=true;root.hidden=false;list.replaceChildren();status.textContent=""}
  function visible(){return !panel.hidden&&location.hash.startsWith("#report")&&!location.hash.startsWith("#report/local")}
  async function load(next){
-  state=next;const id=++seq;root.hidden=true;panel.hidden=false;
+  state=next;login.hidden=true;const id=++seq;root.hidden=true;panel.hidden=false;
   title.textContent=labels[next.law]+" / "+(next.regionName||"지역 선택")+(next.siteName?" / "+next.siteName:"");
   list.replaceChildren();status.textContent="MYBOX 목록 조회 중…";
   try{
@@ -214,7 +217,7 @@ window.addEventListener("hashchange",render);render();
     if(!next.site){row.type="button";row.addEventListener("click",()=>load(next.region?{...next,site:x.id,siteName:x.name}:{...next,region:x.id,regionName:x.name}));}
     list.append(row);
    }
-  }catch(e){if(id!==seq||!visible())return;status.textContent=e?.message==="bridge"?"앱 전용 MYBOX 연결 모듈이 설치되어 있지 않습니다. 기존 자료에는 변경이 없습니다.":"MYBOX 인증 또는 목록 조회를 완료하지 못했습니다. 연결 상태를 확인해 주세요."}
+  }catch(e){if(id!==seq||!visible())return;if(e?.code==="AUTH_REQUIRED"){login.hidden=false;status.textContent="최초 로그인 또는 인증 갱신이 필요합니다.";return;}status.textContent=e?.message==="bridge"?"앱 전용 MYBOX 연결 모듈이 설치되어 있지 않습니다. 기존 자료에는 변경이 없습니다.":"MYBOX 인증 또는 목록 조회를 완료하지 못했습니다. 연결 상태를 확인해 주세요."}
  }
  back.addEventListener("click",()=>{if(!state||!state.region)return close();if(state.site)return load({law:state.law,region:state.region,regionName:state.regionName});load({law:state.law})});
  retry.addEventListener("click",()=>{if(state)load(state)});
