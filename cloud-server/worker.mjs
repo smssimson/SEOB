@@ -91,7 +91,7 @@ export function createService(env,fetcher=workerFetch){
   if(!found)fail(503,"저장 응답은 받았지만 목록 확인 전입니다. 다시 조회해 주세요.");
   return found;
  }
- async function download(law,ids,fileId){if(ids.length!==2)fail(400,"현장 선택 필요");const parent=await scope(law,ids),m=await meta(fileId);if(m.type!=="file"||m.resourceId!==fileId||m.parentId!==parent)fail(403,"승인된 현장 파일 아님");
+ async function download(law,ids,fileId){if(ids.length>20)fail(400,"폴더 경로 확인 필요");const parent=await scope(law,ids),m=await meta(fileId);if(m.type!=="file"||m.resourceId!==fileId||m.parentId!==parent)fail(403,"승인된 현장 파일 아님");
   const d=await api("/drive/files/"+encodeURIComponent(fileId)+"/download");const url=new URL(d.downloadUrl);if(url.protocol!=="https:"||url.username||url.password)fail(502,"다운로드 주소 오류");
   const r=await fetcher(url,{redirect:"error"});if(!r.ok)fail(502,"파일 조회 실패");
   return new Response(r.body,{headers:{"Content-Type":"application/octet-stream","Content-Disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(String(m.name)).replace(/['()]/g,c=>"%"+c.charCodeAt(0).toString(16)),"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
@@ -151,6 +151,25 @@ export async function handle(req,env,fetcher=workerFetch,ctx){
    const items=(await service.list(parent)).filter(x=>x.type===(ids.length===2?"file":"folder")).map(x=>({id:x.id,name:String(x.name??""),type:x.type}));
    return json({protocol:1,law,region,site,items,readOnly:true});
   }
+  // Nested read-only browser fallback for the existing original APK.
+  if(u.pathname==="/browse"){
+   if(req.method!=="GET")fail(405,"목록 조회만 지원합니다.");
+   if(!Object.hasOwn(LAWS,law)||region||site||u.searchParams.getAll("path").length!==1)fail(400,"업무 경로 확인 필요");
+   let path;try{path=JSON.parse(u.searchParams.get("path"))}catch{fail(400,"잘못된 폴더 경로")}
+   if(!Array.isArray(path)||path.length>20||!path.every(ident)||new Set(path).size!==path.length)fail(400,"폴더 경로 확인 필요");
+   const parent=await service.scope(law,path);
+   if(u.searchParams.has("file"))return service.download(law,path,u.searchParams.get("file"));
+   const url=p=>"/browse?"+new URLSearchParams({law,path:JSON.stringify(p)});
+   let html='<a href="'+esc(path.length?url(path.slice(0,-1)):"/?law="+law)+'">← 이전</a><small>읽기 전용</small><ul>';
+   const items=(await service.list(parent)).filter(x=>x.type==="folder"||x.type==="file");
+   for(const x of items){
+    if(x.type==="folder"&&path.length<20)html+='<li><a href="'+esc(url([...path,x.id]))+'">📁 '+esc(x.name)+'</a></li>';
+    else if(x.type==="file")html+='<li><a href="'+esc(url(path)+"&file="+encodeURIComponent(x.id))+'">📄 '+esc(x.name)+'</a></li>';
+    else html+='<li>'+esc(x.name)+'</li>';
+   }
+   if(!items.length)html+='<li>등록된 자료가 없습니다.</li>';
+   return page(LAWS[law]+" · 자료 조회",html+"</ul>");
+  }
   if(u.pathname!=="/")fail(404,"없는 화면");
   if(!law&&req.method==="GET")return page("보고서업무",'<small>'+esc(email)+' · '+(env.ENABLE_WRITES==="true"?"쓰기 허용":"읽기 전용 검증")+'</small><p><a href="/?law=facility">1.시특법</a><a href="/?law=construction">2.건진법</a></p>'+((env.ENABLE_WRITES!=="true"&&!(env.FACILITY_ROOT_ID&&env.CONSTRUCTION_ROOT_ID))?'<p><a href="/setup/mybox">MYBOX 폴더 연결 확인</a></p>':''));
   if(!Object.hasOwn(LAWS,law))fail(400,"업무 분류 선택 필요");
@@ -165,7 +184,7 @@ export async function handle(req,env,fetcher=workerFetch,ctx){
   }
   const items=await service.list(parent),write=env.ENABLE_WRITES==="true",href=link(law,region,site);
   let content='<a href="'+esc(back)+'">← 이전</a><small>'+esc(email)+' · '+(write?"공동 작업":"읽기 전용 검증")+'</small><ul>';
-  for(const x of items){if(ids.length<2&&x.type==="folder")content+='<li><a href="'+esc(ids.length===0?link(law,x.id):link(law,region,x.id))+'">'+esc(x.name)+'</a></li>';else if(ids.length===2&&x.type==="file")content+='<li><a href="'+esc(href+"&file="+encodeURIComponent(x.id))+'">'+esc(x.name)+'</a> <small>'+esc(x.modifiedAt)+'</small></li>'}
+  for(const x of items){if(ids.length<2&&x.type==="folder")content+='<li><a href="'+esc(ids.length===0?link(law,x.id):link(law,region,x.id))+'">'+esc(x.name)+'</a></li>';else if(x.type==="folder")content+='<li><a href="'+esc("/browse?"+new URLSearchParams({law,path:JSON.stringify([...ids,x.id])}))+'">📁 '+esc(x.name)+"</a></li>";else if(x.type==="file")content+='<li><a href="'+esc(href+"&file="+encodeURIComponent(x.id))+'">'+esc(x.name)+'</a> <small>'+esc(x.modifiedAt)+'</small></li>'}
   content+='</ul>';
   if(write&&ids.length<2)content+='<section><form method="post" action="'+esc(href)+'"><input type="hidden" name="action" value="folder"><label>'+(!region?"새 지역":"새 현장")+'<input name="name" required maxlength="100"></label><button>생성</button></form></section>';
   if(write&&ids.length===2)content+='<section><form method="post" action="'+esc(href)+'"><input type="hidden" name="action" value="draft"><label>보고서 제목<input name="title" required maxlength="100"></label><label>보고서 내용<textarea name="notes" required maxlength="200000"></textarea></label><small>새 버전으로 저장하며 기존 파일을 덮어쓰지 않습니다.</small><br><button>새 초안 저장</button></form></section>';

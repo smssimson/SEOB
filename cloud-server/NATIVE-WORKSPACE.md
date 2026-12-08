@@ -31,3 +31,5 @@
 
 ## v281 nested MYBOX and transition
 - v280 real Galaxy Tab authentication/navigation confirmed by user. Both API and UI filtered out subfolders at site and files before site. Protocol 2 validates full ancestor chain up to 20, shows mixed children and nested folder navigation; files listed only. Legacy v280 retained. Same OAuth HTTPS URI, state length selects old or new package. Candidate uses latest main v278 web assets, separate APK package; original native APK lacks MYBOX plugin and matching signing key. No production replacement before key recovery or tested backup/migration. No live server deployment. No fixed key configured.
+
+- Existing original app's protected browser fallback also supports nested folder browsing and scoped file download via /browse after Worker replacement. This does not install the missing native plugin into the original binary. Native in-place migration remains blocked by original signing key. Initial v281 test failure caused by prior test draft records in shared mock fixture; isolated new test fixture.
