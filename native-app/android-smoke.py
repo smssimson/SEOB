@@ -63,7 +63,10 @@ wait(home)
 # DOM readiness can precede Android's asynchronous overlay callback.
 deadline=time.monotonic()+55
 while time.monotonic()<deadline:
-    if "HOME_READY" in adb("logcat","-d","-s","SARCH:I"):break
+    try:
+        if "HOME_READY" in adb("logcat","-d","-t","500","-s","SARCH:I"):break
+    except subprocess.TimeoutExpired:
+        pass
     time.sleep(1)
 else:raise AssertionError("Native startup overlay did not clear")
 print("Android home rendered with native bridge",flush=True)
