@@ -1,0 +1,163 @@
+name: SARCH v281 production APK candidate
+on:
+  push:
+    branches: [native-production-v281]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'upgrade = original package; migration = separate permanent package'
+        type: choice
+        options: [upgrade, migration]
+        default: upgrade
+permissions:
+  contents: read
+concurrency:
+  group: sarch-production-v281
+  cancel-in-progress: false
+jobs:
+  android:
+    if: github.ref == 'refs/heads/native-production-v281'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      SARCH_NATIVE_MODE: ${{ inputs.mode || 'upgrade' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify server protocol and web source
+        run: |
+          node --test cloud-server/worker.test.mjs
+          node tools/verify-sarch.mjs
+          python -m py_compile native-app/*.py
+      - name: Prepare production native source and bundled web assets
+        run: |
+          set -euo pipefail
+          python -m pip install pillow
+          python native-app/configure-production.py
+          python native-app/prepare.py
+          cd native-app/build
+          npm install --no-audit --no-fund
+          python ../patch_camera_gallery.py
+          npm run bundle
+          npx cap add android
+          python ../permissions.py android
+          npx cap sync android
+          cp ../android/*.java android/app/src/main/java/com/sarch/fieldwork/
+          python ../configure-gradle.py
+      - name: Build internal QA and unsigned production APK
+        working-directory: native-app/build/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug assembleRelease --no-daemon
+      - name: Verify native package and bundled modules
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import zipfile,json
+          p='native-app/build/android/app/build/outputs/apk/debug/app-debug.apk'
+          with zipfile.ZipFile(p) as z:
+              root='assets/public/'
+              cfg=json.loads(z.read('assets/capacitor.config.json'))
+              assert cfg['appId']=='com.sarch.fieldwork'
+              assert cfg['server']['hostname']=='localhost' and cfg['server']['androidScheme']=='https'
+              assert 'appStartPath' not in cfg['server'] and cfg['server']['html5mode'] is False
+              assert json.loads(z.read(root+'SEOB/version.json'))['version']==281
+              home=z.read(root+'SEOB/index.html').decode()
+              assert 'sarch-native-workspace-preview' in home and 'sarchDownloadApk' not in home.split('</footer>')[0]
+              assert '<base href="/SEOB/">' in z.read(root+'index.html').decode()
+              for m in ('survey','drawing','schmidt','tilt'):
+                  assert './'+m+'/index.html' in home,m
+                  assert '/native-bridge.js' in z.read(root+'SEOB/'+m+'/index.html').decode(),m
+              bridge=z.read(root+'native-bridge.js').decode()
+              for x in ('SarchMybox','SarchUpdate','saveToGallery','SARCHNativeRegisterWorker'):
+                  assert x in bridge,x
+          PY
+          sdk="$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)")"
+          pkg=com.sarch.fieldwork
+          if [ "$SARCH_NATIVE_MODE" = migration ]; then pkg=com.sarch.fieldwork.next; fi
+          "$sdk/aapt" dump badging native-app/build/android/app/build/outputs/apk/debug/app-debug.apk > /tmp/sarch-badging
+          grep -F "package: name='$pkg' versionCode='281'" /tmp/sarch-badging
+          "$sdk/aapt" dump xmltree native-app/build/android/app/build/outputs/apk/debug/app-debug.apk AndroidManifest.xml > /tmp/sarch-manifest
+          grep -F 'com.sarch.fieldwork.MyboxCallbackActivity' /tmp/sarch-manifest
+          grep -F "$pkg" /tmp/sarch-manifest
+      - name: Check signing and prepare a protected release candidate
+        id: sign
+        env:
+          ORIGINAL_KEY: ${{ secrets.SARCH_ORIGINAL_KEYSTORE_B64 }}
+          MIGRATION_KEY: ${{ secrets.SARCH_MIGRATION_KEYSTORE_B64 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          key="$ORIGINAL_KEY"
+          if [ "$SARCH_NATIVE_MODE" = migration ]; then key="$MIGRATION_KEY"; fi
+          if [ -z "$key" ]; then
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Signing key unavailable. Internal build only; no APK uploaded or published."
+            exit 0
+          fi
+          umask 077
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          printf '%s' "$key" | base64 --decode > "$temp/key.jks"
+          keytool -list -keystore "$temp/key.jks" -storepass android -alias androiddebugkey >/dev/null
+          sdk="$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)")"
+          src=native-app/build/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$src"
+          "$sdk/zipalign" -p -f 4 "$src" "$temp/aligned.apk"
+          mkdir -p native-app/artifacts
+          out=native-app/artifacts/SARCH-v281-production-candidate.apk
+          "$sdk/apksigner" sign --ks "$temp/key.jks" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$out" "$temp/aligned.apk"
+          "$sdk/apksigner" verify --print-certs "$out" > "$temp/new-cert"
+          if [ "$SARCH_NATIVE_MODE" = upgrade ]; then
+            gh release download sarch-v229-android-test --repo "$GITHUB_REPOSITORY" --pattern SARCH-v229.apk --dir "$temp"
+            "$sdk/apksigner" verify --print-certs "$temp/SARCH-v229.apk" > "$temp/old-cert"
+            old="$(grep 'certificate SHA-256 digest:' "$temp/old-cert")"
+            new="$(grep 'certificate SHA-256 digest:' "$temp/new-cert")"
+            if [ "$old" != "$new" ]; then
+              rm -f "$out"
+              echo "::error::Original APK certificate mismatch. No replacement permitted."
+              exit 1
+            fi
+          fi
+          "$sdk/aapt" dump badging "$out" > "$temp/badging"
+          if grep -q application-debuggable "$temp/badging"; then echo "Unexpected debug release"; exit 1; fi
+          echo "eligible=true" >> "$GITHUB_OUTPUT"
+      - name: Enable emulator hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          python -m pip install websocket-client
+      - name: Verify Android startup and native MYBOX route
+        timeout-minutes: 12
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 300
+          cores: 2
+          ram-size: 2048M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics
+          script: |
+            timeout 90s adb install native-app/build/android/app/build/outputs/apk/debug/app-debug.apk
+            timeout 480s python -u native-app/android-smoke.py
+      - name: Upload signed candidate only after QA
+        if: steps.sign.outputs.eligible == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: SARCH-v281-${{ env.SARCH_NATIVE_MODE }}-protected-candidate
+          path: native-app/artifacts/SARCH-v281-production-candidate.apk
+          if-no-files-found: error
+          retention-days: 30
