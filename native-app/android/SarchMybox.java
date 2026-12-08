@@ -189,4 +189,76 @@ public class SarchMybox extends Plugin {
             call.resolve(new JSObject().put("protocol",2).put("law",law).put("path",path).put("readOnly",true).put("items",result.getJSONArray("items")));
         }catch(Exception e){fail(call,e);}});
     }
+    // Read-only private cache. Only rendered page images cross the bridge.
+    private static final long FILE_LIMIT=50L*1024*1024;
+    private File previewFile=null;
+    private String previewTicket="",previewMime="";
+    private int previewPages=0;
+    private long previewUntil=0;
+    private static class FileFailure extends IOException {final String code;FileFailure(String c){super(c);code=c;}}
+    private void fileFail(PluginCall call,Exception e){if(e instanceof FileFailure)call.reject("MYBOX 파일을 열 수 없습니다.",((FileFailure)e).code);else fail(call,e);}
+    private void clearPreview(){if(previewFile!=null)previewFile.delete();previewFile=null;previewTicket="";previewMime="";previewPages=0;previewUntil=0;}
+    private File previewDir()throws IOException{File d=new File(getContext().getCacheDir(),"sarch_mybox_preview");if(!d.isDirectory()&&!d.mkdirs())throw new IOException("preview storage");return d;}
+    private static boolean validPath(JSONArray path)throws JSONException{
+        if(path==null||path.length()>20)return false;java.util.HashSet<String> seen=new java.util.HashSet<>();
+        for(int i=0;i<path.length();i++){Object x=path.get(i);if(!(x instanceof String)||((String)x).isEmpty()||((String)x).length()>512||!seen.add((String)x))return false;}return true;
+    }
+    private String downloadPreview(String url,String bearer,File file)throws Exception{
+        if(!url.startsWith(ORIGIN+"/api/file?"))throw new FileFailure("FILE_TYPE");
+        HttpsURLConnection c=(HttpsURLConnection)new URL(url).openConnection();
+        c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setRequestMethod("GET");
+        c.setRequestProperty("Authorization","Bearer "+bearer);c.setRequestProperty("Cache-Control","no-store");
+        c.setRequestProperty("Accept","application/pdf,image/jpeg,image/png");
+        try{int status=c.getResponseCode();if(status!=200)throw new HttpFailure(status);
+            String mime=c.getContentType();if(mime==null)throw new FileFailure("FILE_TYPE");mime=mime.split(";")[0].trim().toLowerCase(java.util.Locale.ROOT);
+            if(!("application/pdf".equals(mime)||"image/jpeg".equals(mime)||"image/png".equals(mime)))throw new FileFailure("FILE_TYPE");
+            long total=0;try(InputStream in=c.getInputStream();OutputStream out=new FileOutputStream(file)){byte[] bytes=new byte[32768];int n;while((n=in.read(bytes))!=-1){total+=n;if(total>FILE_LIMIT)throw new FileFailure("FILE_LIMIT");out.write(bytes,0,n);}}
+            if(total==0)throw new FileFailure("FILE_TYPE");return mime;
+        }finally{c.disconnect();}
+    }
+    private int inspectPreview(File file,String mime)throws Exception{
+        if("application/pdf".equals(mime)){
+            try(android.os.ParcelFileDescriptor fd=android.os.ParcelFileDescriptor.open(file,android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+                android.graphics.pdf.PdfRenderer pdf=new android.graphics.pdf.PdfRenderer(fd)){int count=pdf.getPageCount();if(count<1||count>10000)throw new FileFailure("FILE_TYPE");return count;}
+        }
+        android.graphics.BitmapFactory.Options opts=new android.graphics.BitmapFactory.Options();opts.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeFile(file.getAbsolutePath(),opts);
+        if(opts.outWidth<1||opts.outHeight<1||opts.outWidth>100000||opts.outHeight>100000||!mime.equals(opts.outMimeType))throw new FileFailure("FILE_TYPE");return 1;
+    }
+    @PluginMethod public void fileCapabilities(PluginCall call){call.resolve(new JSObject().put("version",1));}
+    @PluginMethod public void openFile(PluginCall call){io.execute(()->{File temp=null;try{
+        String law=call.getString("law",""),id=call.getString("fileId","");JSONArray path=call.getArray("path");
+        if(!("facility".equals(law)||"construction".equals(law))||!validPath(path)||id.isEmpty()||id.length()>512)throw new FileFailure("FILE_TYPE");
+        JSONObject data=read();consumeCallback(data);if(data.optLong("until")<=System.currentTimeMillis()+30000||data.optString("access").isEmpty())refresh(data);
+        clearPreview();File dir=previewDir();File[] stale=dir.listFiles();if(stale!=null)for(File f:stale)if(f.isFile()&&f.getName().startsWith("preview-"))f.delete();
+        temp=File.createTempFile("preview-",".bin",dir);String url=ORIGIN+"/api/file?"+form("law",law,"path",path.toString(),"file",id);String mime;
+        try{mime=downloadPreview(url,data.getString("access"),temp);}catch(HttpFailure e){if(e.code!=401)throw new FileFailure("FILE_HTTP_"+e.code);refresh(data);try{mime=downloadPreview(url,data.getString("access"),temp);}catch(HttpFailure again){throw new FileFailure("FILE_HTTP_"+again.code);}}
+        int pages=inspectPreview(temp,mime);previewFile=temp;temp=null;previewMime=mime;previewPages=pages;previewTicket=nonce();previewUntil=android.os.SystemClock.elapsedRealtime()+30*60*1000L;
+        call.resolve(new JSObject().put("ticket",previewTicket).put("pages",pages));
+    }catch(Exception e){fileFail(call,e);}finally{if(temp!=null)temp.delete();}});}
+    private void checkTicket(String ticket)throws FileFailure{if(previewFile==null||!previewFile.isFile()||ticket.isEmpty()||!previewTicket.equals(ticket)||android.os.SystemClock.elapsedRealtime()>previewUntil){if(previewFile!=null&&android.os.SystemClock.elapsedRealtime()>previewUntil)clearPreview();throw new FileFailure("FILE_EXPIRED");}}
+    private android.graphics.Bitmap renderPreview(int n)throws Exception{
+        if("application/pdf".equals(previewMime)){
+            try(android.os.ParcelFileDescriptor fd=android.os.ParcelFileDescriptor.open(previewFile,android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+                android.graphics.pdf.PdfRenderer pdf=new android.graphics.pdf.PdfRenderer(fd);
+                android.graphics.pdf.PdfRenderer.Page p=pdf.openPage(n-1)){
+                float scale=Math.min(2200f/Math.max(p.getWidth(),p.getHeight()),4f);
+                int w=Math.max(1,Math.round(p.getWidth()*scale)),h=Math.max(1,Math.round(p.getHeight()*scale));
+                android.graphics.Bitmap bm=android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888);bm.eraseColor(android.graphics.Color.WHITE);
+                android.graphics.Matrix matrix=new android.graphics.Matrix();matrix.setScale(scale,scale);p.render(bm,null,matrix,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);return bm;
+            }
+        }
+        android.graphics.BitmapFactory.Options opts=new android.graphics.BitmapFactory.Options();opts.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeFile(previewFile.getAbsolutePath(),opts);
+        int sample=1;while(Math.max(opts.outWidth,opts.outHeight)/sample>2200)sample*=2;opts.inJustDecodeBounds=false;opts.inSampleSize=sample;
+        android.graphics.Bitmap bm=android.graphics.BitmapFactory.decodeFile(previewFile.getAbsolutePath(),opts);if(bm==null)throw new FileFailure("FILE_TYPE");
+        if(bm.hasAlpha()){android.graphics.Bitmap white=android.graphics.Bitmap.createBitmap(bm.getWidth(),bm.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);android.graphics.Canvas canvas=new android.graphics.Canvas(white);canvas.drawColor(android.graphics.Color.WHITE);canvas.drawBitmap(bm,0,0,null);bm.recycle();bm=white;}return bm;
+    }
+    @PluginMethod public void renderFile(PluginCall call){io.execute(()->{android.graphics.Bitmap bm=null;try{
+        checkTicket(call.getString("ticket",""));int n=call.getInt("page",0);if(n<1||n>previewPages)throw new FileFailure("FILE_TYPE");
+        bm=renderPreview(n);ByteArrayOutputStream out=new ByteArrayOutputStream();int quality=88;
+        do{out.reset();if(!bm.compress(android.graphics.Bitmap.CompressFormat.JPEG,quality,out))throw new FileFailure("FILE_TYPE");quality-=12;}while(out.size()>2*1024*1024&&quality>=40);
+        if(out.size()>2*1024*1024)throw new FileFailure("FILE_LIMIT");
+        call.resolve(new JSObject().put("page",n).put("image","data:image/jpeg;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP)));
+    }catch(Exception e){fileFail(call,e);}finally{if(bm!=null)bm.recycle();}});}
+    @PluginMethod public void closeFile(PluginCall call){io.execute(()->{if(!previewTicket.isEmpty()&&previewTicket.equals(call.getString("ticket","")))clearPreview();call.resolve();});}
+
 }
