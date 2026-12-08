@@ -26,17 +26,19 @@ import org.json.*;
 public class SarchMybox extends Plugin {
     static final String ORIGIN="https://sarch-mybox.smssimson.workers.dev";
     static final String ISSUER="https://shy-term-6787.cloudflareaccess.com";
-    static final String REDIRECT="com.sarch.fieldwork:/oauth2redirect";
+    static final String REDIRECT=ORIGIN+"/oauth/android-return";
+    static final String CALLBACK_SCHEME="com.sarch.fieldwork.myboxpreview280";
     static final String KEY="sarch_mybox_oauth_v1";
     static final String PATH="/cdn-cgi/access/oauth/";
     private static final ExecutorService io=Executors.newSingleThreadExecutor();
     private static final SecureRandom random=new SecureRandom();
     private static final java.util.concurrent.atomic.AtomicReference<Uri> callback=new java.util.concurrent.atomic.AtomicReference<>();
     static boolean captureCallback(Uri u){
-        if(u==null||!u.isHierarchical()||!"com.sarch.fieldwork".equals(u.getScheme())||u.getAuthority()!=null||!"/oauth2redirect".equals(u.getEncodedPath())||u.getFragment()!=null)return false;
-        if(u.getQueryParameter("state")==null)return false;
+        if(u==null||!u.isHierarchical()||!CALLBACK_SCHEME.equals(u.getScheme())||!"auth".equals(u.getEncodedAuthority())||!"/oauth2redirect".equals(u.getEncodedPath())||u.getFragment()!=null)return false;
+        if(u.getQueryParameters("state").size()!=1||u.getQueryParameters("code").size()>1||u.getQueryParameters("error").size()>1)return false;
         callback.set(u);return true;
     }
+    private static volatile String lastAuthStage="";
     private static class PendingLogin extends IOException {}
     private static class OAuthStage extends IOException {
         final String stage;
@@ -103,11 +105,12 @@ public class SarchMybox extends Plugin {
         if(!(resource.equals(ORIGIN)||resource.equals(ORIGIN+"/")))throw new IOException("resource");
         data.put("access",access);data.put("until",System.currentTimeMillis()+life*1000);
         if(tok.has("refresh_token"))data.put("refresh",tok.getString("refresh_token"));
-        data.remove("state");data.remove("verifier");data.remove("pendingAt");save(data);
+        data.remove("state");data.remove("verifier");data.remove("pendingAt");save(data);lastAuthStage="";
     }
     private void consumeCallback(JSONObject data)throws Exception{
         Uri u=callback.getAndSet(null);
         if(u==null){
+            if(!lastAuthStage.isEmpty()&&data.optString("access").isEmpty())throw new OAuthStage(lastAuthStage);
             if(!data.optString("state").isEmpty()&&System.currentTimeMillis()-data.optLong("pendingAt")<10*60*1000)throw new PendingLogin();
             return;
         }
@@ -123,19 +126,19 @@ public class SarchMybox extends Plugin {
     }
     private void refresh(JSONObject data)throws Exception{
         String r=data.optString("refresh");if(r.isEmpty())throw new AuthRequired();
-        try{acceptToken(data,token("grant_type","refresh_token","client_id",data.getString("client"),"refresh_token",r));}
+        try{acceptToken(data,token("grant_type","refresh_token","client_id",data.getString("client"),"refresh_token",r,"resource",ORIGIN));}
         catch(HttpFailure e){if(e.code==400||e.code==401){data.remove("access");data.remove("refresh");data.remove("until");save(data);throw new AuthRequired();}throw e;}
     }
     private void fail(PluginCall call,Exception e){
         if(e instanceof PendingLogin)call.reject("브라우저 인증 복귀를 기다리고 있습니다.","AUTH_PENDING");
-        else if(e instanceof OAuthStage)call.reject("인증 단계 오류",((OAuthStage)e).stage);
+        else if(e instanceof OAuthStage){lastAuthStage=((OAuthStage)e).stage;call.reject("인증 단계 오류",lastAuthStage);}
         else if(e instanceof AuthRequired)call.reject("로그인이 필요합니다.","AUTH_REQUIRED");
         else if(e instanceof HttpFailure)call.reject("MYBOX 요청 실패 (HTTP "+((HttpFailure)e).code+")","HTTP_"+((HttpFailure)e).code);
         else call.reject("MYBOX 연결을 확인해 주세요.","CONNECTION");
     }
     @PluginMethod public void login(PluginCall call){
         io.execute(()->{try{
-            JSONObject data=read();try{consumeCallback(data);}catch(PendingLogin ignored){}
+            JSONObject data=read();lastAuthStage="";try{consumeCallback(data);}catch(PendingLogin ignored){}catch(OAuthStage expired){data.remove("state");data.remove("verifier");data.remove("pendingAt");save(data);}
             if(data.optLong("until")>System.currentTimeMillis()+30000){call.resolve();return;}
             if(!data.optString("refresh").isEmpty()){try{refresh(data);call.resolve();return;}catch(AuthRequired ignored){}}
             if(data.optString("client").isEmpty()){

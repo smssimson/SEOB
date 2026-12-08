@@ -122,6 +122,18 @@ export async function handle(req,env,fetcher=workerFetch,ctx){
    return page("MYBOX 폴더 연결 확인",html+'<a href="/">← 보고서업무</a>');
   }
   if(u.pathname==="/api/status"&&req.method==="GET"){await service.scope("facility",[]);await service.scope("construction",[]);return json({connected:true,writes:env.ENABLE_WRITES==="true"})}
+  // OAuth HTTPS return: browser user gesture opens the isolated Android receiver.
+  if(u.pathname==="/oauth/android-return"){
+   if(req.method!=="GET")fail(405,"GET only");
+   const q=u.searchParams,state=q.get("state")||"",code=q.get("code")||"",error=q.get("error")||"";
+   if(q.getAll("state").length!==1||q.getAll("code").length>1||q.getAll("error").length>1||! /^[A-Za-z0-9_-]{43}$/.test(state)||code.length>4096||Boolean(code)===Boolean(error))fail(400,"인증 응답이 없거나 올바르지 않습니다. 앱에서 다시 인증하세요.");
+   const payload=new URLSearchParams({state});if(code)payload.set("code",code);else payload.set("error","access_denied");
+   const suffix="auth/oauth2redirect?"+payload.toString();
+   const app="com.sarch.fieldwork.myboxpreview280://"+suffix;
+   const chrome="intent://"+suffix+"#Intent;scheme=com.sarch.fieldwork.myboxpreview280;package=com.sarch.fieldwork.myboxpreview280;end";
+   const body='<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>S:ARCH 앱으로 돌아가기</title><style>body{font:16px system-ui,sans-serif;background:#20252b;color:#f5f5f5;padding:28px;max-width:480px;margin:auto}a{display:block;padding:16px;margin:18px 0;border-radius:12px;background:#2361c7;color:white;text-align:center;text-decoration:none}p{line-height:1.7}</style><h2>S:ARCH MYBOX 인증</h2><p>아래 버튼을 직접 눌러 S:ARCH MYBOX 테스트 280으로 돌아가세요.</p><a href="'+esc(chrome)+'">S:ARCH 앱으로 돌아가기</a><a href="'+esc(app)+'">다른 브라우저에서 앱 열기</a><p>앱에서 지역 목록을 확인하세요. 기존 현장자료는 변경되지 않습니다.</p></html>';
+   return new Response(body,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});
+  }
   // Read-only application transport. Access identity and exact folder scope are still mandatory.
   if(u.pathname==="/api/workspace"){
    if(req.method!=="GET")fail(405,"목록 조회만 지원합니다.");

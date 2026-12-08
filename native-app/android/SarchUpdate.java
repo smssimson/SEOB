@@ -105,7 +105,7 @@ public class SarchUpdate extends Plugin {
     @PluginMethod public void check(PluginCall call){
         final int current=call.getInt("version",0);
         // Isolated test app must never consume the production update feed.
-        if(getContext().getPackageName().endsWith(".myboxpreview")){call.resolve(new JSObject().put("status","current"));return;}
+        if(getContext().getPackageName().startsWith("com.sarch.fieldwork.myboxpreview")){call.resolve(new JSObject().put("status","current"));return;}
         if(!busy.compareAndSet(false,true)){call.resolve(new JSObject().put("status","busy"));return;}
         // The worker is not tied to the UI; no auto reload or forced activity restart.
         Thread t=new Thread(()->{

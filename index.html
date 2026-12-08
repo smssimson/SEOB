@@ -196,7 +196,7 @@ window.addEventListener("hashchange",render);render();
  nav.append(back,retry);panel.append(nav,title,status,list);root.after(panel);
  let state=null,seq=0;
  const login=document.createElement("button");login.type="button";login.textContent="회사 계정 인증";login.hidden=true;nav.append(login);
- login.addEventListener("click",async()=>{login.disabled=true;try{await window.Capacitor.Plugins.SarchMybox.login();status.textContent="인증을 완료하면 앱으로 돌아옵니다. 돌아온 뒤 다시 조회해 주세요.";}catch(e){status.textContent="인증 연결 실패 · 다시 시도해 주세요."}finally{login.disabled=false}});
+ login.addEventListener("click",async()=>{login.disabled=true;try{await window.Capacitor.Plugins.SarchMybox.login();status.textContent="브라우저에서 승인 후 S:ARCH 앱으로 돌아가기 버튼을 누르세요.";}catch(e){const code=String(e?.code||"CONNECTION");status.textContent="인증 연결 실패 ("+(/^[A-Z_0-9]+$/.test(code)?code:"CONNECTION")+") · 다시 시도하세요."}finally{login.disabled=false}});
  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state&&visible())load(state)});
  window.addEventListener("focus",()=>{if(state&&visible()&&!login.disabled)load(state)});
  window.addEventListener("sarch-mybox-return",()=>{if(state&&visible())load(state)});
@@ -220,7 +220,7 @@ window.addEventListener("hashchange",render);render();
     if(!next.site){row.type="button";row.addEventListener("click",()=>load(next.region?{...next,site:x.id,siteName:x.name}:{...next,region:x.id,regionName:x.name}));}
     list.append(row);
    }
-  }catch(e){if(id!==seq||!visible())return;if(e?.code==="AUTH_REQUIRED"){login.hidden=false;status.textContent="최초 로그인 또는 인증 갱신이 필요합니다.";return;}if(e?.code==="AUTH_PENDING"){login.hidden=false;status.textContent="인증 복귀 대기 중 · 브라우저에서 승인을 완료한 뒤 다시 조회하세요.";return;}if(/^(CALLBACK_|TOKEN_|API_HTTP_|HTTP_|CONNECTION)/.test(e?.code||"")){login.hidden=false;status.textContent="MYBOX 연결 실패 ("+e.code+") · 회사 계정 인증 또는 다시 조회를 시도하세요.";return;}status.textContent=e?.message==="bridge"?"앱 전용 MYBOX 연결 모듈이 설치되어 있지 않습니다. 기존 자료에는 변경이 없습니다.":"MYBOX 인증 또는 목록 조회를 완료하지 못했습니다. 연결 상태를 확인해 주세요."}
+  }catch(e){if(id!==seq||!visible())return;if(e?.code==="AUTH_REQUIRED"){login.hidden=false;status.textContent="최초 로그인 또는 인증 갱신이 필요합니다.";return;}if(e?.code==="AUTH_PENDING"){login.hidden=false;status.textContent="인증 복귀 대기 중 · 승인 후 S:ARCH 앱으로 돌아가기를 누르세요.";return;}if(/^(CALLBACK_|TOKEN_|API_HTTP_|HTTP_|CONNECTION)/.test(e?.code||"")){login.hidden=false;status.textContent="MYBOX 연결 실패 ("+e.code+") · 회사 계정 인증 또는 다시 조회를 시도하세요.";return;}status.textContent=e?.message==="bridge"?"앱 전용 MYBOX 연결 모듈이 설치되어 있지 않습니다. 기존 자료에는 변경이 없습니다.":"MYBOX 인증 또는 목록 조회를 완료하지 못했습니다. 연결 상태를 확인해 주세요."}
  }
  back.addEventListener("click",()=>{if(!state||!state.region)return close();if(state.site)return load({law:state.law,region:state.region,regionName:state.regionName});load({law:state.law})});
  retry.addEventListener("click",()=>{if(state)load(state)});

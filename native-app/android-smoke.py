@@ -1,6 +1,6 @@
 """Real Android WebView startup and navigation, reconnecting CDP after each page."""
 import subprocess,time,json,urllib.request,websocket
-PKG="com.sarch.fieldwork.myboxpreview"
+PKG="com.sarch.fieldwork.myboxpreview280"
 def adb(*args):return subprocess.check_output(["adb",*args],text=True,timeout=20).strip()
 # Reuse the debugger connection within the same WebView, and reconnect only
 # when navigation invalidates it. A single transient CDP timeout is not a UI failure.
@@ -77,7 +77,7 @@ wait("location.hash==='#report' && location.hostname==='localhost'")
 wait("Array.from(document.querySelectorAll('#rpNativeWorkspace button')).some(b=>!b.hidden && b.textContent==='회사 계정 인증')")
 print("Native MYBOX region view and authentication-required state passed without external navigation",flush=True)
 # Verify Android resolves the actual OAuth URI to the isolated callback activity.
-resolved=adb("shell","cmd","package","resolve-activity","--brief","-a","android.intent.action.VIEW","-c","android.intent.category.BROWSABLE","-d","com.sarch.fieldwork:/oauth2redirect?state=ci-test","-p",PKG)
+resolved=adb("shell","cmd","package","resolve-activity","--brief","-a","android.intent.action.VIEW","-c","android.intent.category.BROWSABLE","-d","com.sarch.fieldwork.myboxpreview280://auth/oauth2redirect?state=ci-test","-p",PKG)
 assert "MyboxCallbackActivity" in resolved,resolved
 print("OAuth callback URI resolves to native receiver",flush=True)
 navigate("location.hash='#field'")

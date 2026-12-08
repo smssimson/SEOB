@@ -46,26 +46,40 @@ jobs:
           import re
           p=Path('android/app/build.gradle')
           s=p.read_text()
-          s,n=re.subn(r'\bversionCode\s+\d+', 'versionCode 279',s,count=1)
+          s,n=re.subn(r'\bversionCode\s+\d+', 'versionCode 280',s,count=1)
           assert n == 1, 'versionCode not found'
-          s,n=re.subn(r'\bversionName\s+[\"\'][^\"\']+[\"\']', 'versionName "1.0.279"',s,count=1)
+          s,n=re.subn(r'\bversionName\s+[\"\'][^\"\']+[\"\']', 'versionName "1.0.280"',s,count=1)
           assert n == 1, 'versionName not found'
-          s,n=re.subn(r'\bapplicationId\s+["\'][^"\']+["\']', 'applicationId "com.sarch.fieldwork.myboxpreview"',s,count=1)
+          s,n=re.subn(r'\bapplicationId\s+["\'][^"\']+["\']', 'applicationId "com.sarch.fieldwork.myboxpreview280"',s,count=1)
           assert n == 1, 'applicationId not found'
           p.write_text(s)
           PY
+      - name: Restore private preview signing key if configured
+        env:
+          PREVIEW_KEYSTORE: ${{ secrets.SARCH_PREVIEW_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PREVIEW_KEYSTORE" ]; then
+            mkdir -p "$HOME/.android"
+            umask 077
+            printf '%s' "$PREVIEW_KEYSTORE" | base64 --decode > "$HOME/.android/debug.keystore"
+            keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+            echo "Configured preview signing key restored"
+          else
+            echo "No persistent preview key configured; build isolated v280 package with disposable debug signature"
+          fi
       - name: Build Android test APK
         working-directory: native-app/build/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
           mkdir -p "$GITHUB_WORKSPACE/native-app/artifacts"
-          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/native-app/artifacts/SARCH-v279-MYBOX-preview.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/native-app/artifacts/SARCH-v280-MYBOX-preview.apk"
       - name: Verify bundled APK startup paths and native camera
         run: |
           python - <<'PY'
           import zipfile,json
-          p='native-app/artifacts/SARCH-v279-MYBOX-preview.apk'
+          p='native-app/artifacts/SARCH-v280-MYBOX-preview.apk'
           with zipfile.ZipFile(p) as z:
               root='assets/public/'
               cfg=json.loads(z.read('assets/capacitor.config.json'))
@@ -93,8 +107,8 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: SARCH-v279-MYBOX-preview-Android
-          path: native-app/artifacts/SARCH-v279-MYBOX-preview.apk
+          name: SARCH-v280-MYBOX-preview-Android
+          path: native-app/artifacts/SARCH-v280-MYBOX-preview.apk
           if-no-files-found: error
           retention-days: 30
       - name: Verify isolated package and compare existing release certificate
@@ -103,12 +117,12 @@ jobs:
         run: |
           set -euo pipefail
           SDKTOOLS="$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)")"
-          apk=native-app/artifacts/SARCH-v279-MYBOX-preview.apk
+          apk=native-app/artifacts/SARCH-v280-MYBOX-preview.apk
           "$SDKTOOLS/aapt" dump badging "$apk" > /tmp/sarch-badging.txt
-          grep -F "package: name='com.sarch.fieldwork.myboxpreview'" /tmp/sarch-badging.txt
+          grep -F "package: name='com.sarch.fieldwork.myboxpreview280'" /tmp/sarch-badging.txt
           "$SDKTOOLS/aapt" dump xmltree "$apk" AndroidManifest.xml > /tmp/sarch-manifest.txt
           grep -F 'com.sarch.fieldwork.MyboxCallbackActivity' /tmp/sarch-manifest.txt
-          grep -F 'com.sarch.fieldwork' /tmp/sarch-manifest.txt
+          grep -F 'com.sarch.fieldwork.myboxpreview280' /tmp/sarch-manifest.txt
           mkdir -p /tmp/sarch-existing
           gh release download sarch-v229-android-test --repo "$GITHUB_REPOSITORY" --pattern SARCH-v229.apk --dir /tmp/sarch-existing
           "$SDKTOOLS/apksigner" verify --print-certs /tmp/sarch-existing/SARCH-v229.apk > /tmp/sarch-old-cert
@@ -138,5 +152,5 @@ jobs:
           ram-size: 2048M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics
           script: |
-            timeout 90s adb install native-app/artifacts/SARCH-v279-MYBOX-preview.apk
+            timeout 90s adb install native-app/artifacts/SARCH-v280-MYBOX-preview.apk
             timeout 480s python -u native-app/android-smoke.py || { rc=$?; timeout 8s adb devices -l || true; timeout 15s adb logcat -d -t 1800 || true; exit "$rc"; }

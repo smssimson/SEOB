@@ -32,3 +32,11 @@ test("native workspace returns scoped JSON lists with no writes or secrets",asyn
  assert.equal((await handle(new Request("https://example.com/api/workspace?law=facility",{method:"POST",headers:{Origin:"https://example.com"}}),cfg,fetcher,ctx)).status,405);
  assert.equal(writes.length,0);
 });
+
+ test("Android HTTPS return uses explicit tap, exact package, and authenticated route",async()=>{
+ const ctx=context("a@example.com"), state="A".repeat(43), base="https://example.com/oauth/android-return", f=async()=>{throw Error("no MYBOX request allowed")};
+ const url=base+"?state="+state+"&code="+encodeURIComponent("opaque<&value");
+ const r=await handle(new Request(url),accessConfig,f,ctx);assert.equal(r.status,200);assert.equal(r.headers.get("Cache-Control"),"no-store");assert.equal(r.headers.get("Referrer-Policy"),"no-referrer");const html=await r.text();assert.match(html,/S:ARCH 앱으로 돌아가기/);assert.match(html,/package=com\.sarch\.fieldwork\.myboxpreview280/);assert.match(html,/opaque%3C%26value/);assert.doesNotMatch(html,/<script|opaque<&value/);
+ assert.equal((await handle(new Request(url),accessConfig,f,{})).status,401);
+ for(const tail of ["", "?state=short&code=c","?state="+state+"&state="+state+"&code=c","?state="+state+"&code=c&error=x"])assert.equal((await handle(new Request(base+tail),accessConfig,f,ctx)).status,400);
+ });
