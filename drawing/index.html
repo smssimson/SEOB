@@ -202,6 +202,11 @@ function snapshot(){history.push(state());if(history.length>100)history.shift()}
 function stashSheet(){let sh=sheets.find(x=>x.id===sheetId);if(sh)Object.assign(sh,state())}
 function refreshSheets(){let sel=$('sheetSelect');if(!sel)return;sel.innerHTML='';for(let sh of sheets){let op=document.createElement('option');op.value=sh.id;op.textContent=sh.name;sel.append(op)}sel.value=sheetId;const active=sheets.find(x=>x.id===sheetId);if($('sm63Rotate'))$('sm63Rotate').textContent='⟳ 회전 '+(active?.rotation||0)+'°';if($('sm46SheetName'))$('sm46SheetName').value=active?.name||''} function sm63RotateDrawing(){const sh=sheets.find(x=>x.id===sheetId);if(!sh)return;sh.rotation=((sh.rotation||0)+90)%360;refreshSheets();render();autosave()}function switchSheet(id){if(id===sheetId)return;lastCreated=null;joinFirst=null;repeatOn=false;$('repeatToggle').classList.remove('active');$('repeatToggle').textContent='⧉ 이전 작업 반복 OFF';stashSheet();let sh=sheets.find(x=>x.id===id);if(!sh)return;sheetId=id;paths=deep(sh.paths);members=deep(sh.members);doors=deep(sh.doors||[]);unitScale=sh.unitScale||1;measured=!!sh.measured;history=[];selected=null;sm58OpenPath=-1;free=[];preview=null;mode('select');refreshSheets();autosave();msg(sh.name+' 도면을 열었습니다.')}
 function newSheet(){stashSheet();let id='sheet-'+Date.now()+'-'+Math.floor(Math.random()*10000);let sh={id,name:'도면 '+(sheets.length+1),paths:[],members:[],doors:[],unitScale:1,measured:false};sheets.splice(Math.max(0,sheets.findIndex(x=>x.id===sheetId)+1),0,sh);switchSheet(id)}
+
+/* SARCH_MYBOX_IMPORT_START */
+window.SARCHMyboxTarget=()=>smDrawSiteId&&smDrawSites.some(x=>x.id===smDrawSiteId)?{id:smDrawSiteId,name:smDrawSites.find(x=>x.id===smDrawSiteId).name}:null;
+window.SARCHMyboxAddPage=(file,expected)=>{if(window.SARCHMyboxTarget()?.id!==expected)throw Error("현장을 다시 선택해 주세요.");stashSheet();const id="sheet-mybox-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);const sh={id,name:file.name,paths:[],members:[],doors:[],unitScale:1,measured:false,background:file.image};const next=sheets.slice();next.splice(Math.max(0,next.findIndex(x=>x.id===sheetId)+1),0,sh);const content=JSON.stringify({version:7,sheets:next,activeSheetId:id,paths:[],members:[],doors:[],unitScale:1,measured:false});localStorage.setItem(DRAW_SITE_PREFIX+smDrawSiteId,content);sheets=next;switchSheet(id);refreshSheets();render();autosave();};
+/* SARCH_MYBOX_IMPORT_END */
 function renameSheet(){let sh=sheets.find(x=>x.id===sheetId);if(!sh)return;let n=prompt('도면 이름',sh.name);if(n&&n.trim()){sh.name=n.trim().slice(0,60);refreshSheets();autosave()}}
 function duplicateSheet(){stashSheet();let old=sheets.find(x=>x.id===sheetId);let sh={...deep(old),id:'sheet-'+Date.now(),name:old.name+' 복사'};sheets.push(sh);switchSheet(sh.id)}
 function deleteSheet(){if(!confirm('현재 도면을 삭제할까요?'))return;let idx=sheets.findIndex(x=>x.id===sheetId);sheets.splice(idx,1);if(!sheets.length)sheets.push({id:'sheet-'+Date.now(),name:'도면 1',paths:[],members:[],doors:[],unitScale:1,measured:false});sheetId='';let next=sheets[Math.max(0,Math.min(idx,sheets.length-1))];sheetId=next.id;paths=deep(next.paths);members=deep(next.members);doors=deep(next.doors||[]);unitScale=next.unitScale||1;measured=!!next.measured;history=[];selected=null;sm58OpenPath=-1;mode('select');refreshSheets();render();autosave()}
@@ -522,7 +527,7 @@ try{smDrawInitSites();let saved=JSON.parse(localStorage.getItem(DRAW_SITE_PREFIX
 svg.addEventListener('pointerleave',()=>{$('eraserCursor').setAttribute('cx',-100);$('eraserCursor').setAttribute('visibility','hidden')});
 refreshSheets();render();autosave();setInterval(()=>{if(!interaction)autosave()},1500);window.addEventListener('pagehide',autosave);
 </script><script id="smetric-drawing-proxy-v39">document.addEventListener('DOMContentLoaded',function(){var baseTheme=document.getElementById('theme');var proxy=document.getElementById('headerThemeProxy');if(baseTheme&&proxy){var initial='dark';try{initial=localStorage.getItem('smetric-drawing-theme-v40')||'dark'}catch(_){}proxy.value=initial;var themeLabel=baseTheme.closest('label');if(themeLabel)themeLabel.style.display='none';proxy.addEventListener('change',function(){try{localStorage.setItem('smetric-drawing-theme-v40',proxy.value)}catch(_){}baseTheme.value=proxy.value;document.body.dataset.theme=proxy.value;baseTheme.dispatchEvent(new Event('change',{bubbles:true}));});baseTheme.addEventListener('change',function(){proxy.value=baseTheme.value;});document.body.dataset.theme=proxy.value;baseTheme.value=proxy.value;baseTheme.dispatchEvent(new Event('change',{bubbles:true}));}var autoRightTop=document.getElementById('autoRightTop'); if(autoRightTop){var l=autoRightTop.closest('label'); if(l){l.style.marginLeft='auto';}}
-});</script><script id="sm-offline-registration-v40">if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=281',{scope:'./'}).catch(e=>console.warn('SMETRIC offline:',e)));</script>
+});</script><script id="sm-offline-registration-v40">if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=282',{scope:'./'}).catch(e=>console.warn('SMETRIC offline:',e)));</script>
 <script id="smetric-v43-unified-script">
 (function(){
 "use strict";
@@ -711,7 +716,7 @@ panel.appendChild(sm52Camera);
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',arrange);
  else arrange();
 })();
-</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=281',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();</script><style id="smetric-v66-update-style">
+</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=282',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();</script><style id="smetric-v66-update-style">
 #smetric-v66-update{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(16px);z-index:2147483646;max-width:min(90vw,370px);padding:9px 14px;border-radius:11px;background:rgba(24,47,63,.91);color:#e9fff5;box-shadow:0 6px 24px rgba(0,0,0,.16);font:500 12px/1.5 system-ui,sans-serif;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s,transform .3s}
 #smetric-v66-update.visible{opacity:1;transform:translateX(-50%) translateY(0)}
 </style><script id="smetric-v66-auto-update">(function(){'use strict';
@@ -720,21 +725,21 @@ const BASE='/SEOB/';let shown=false;let running=false;
 function toast(message){if(shown)return;shown=true;let el=document.getElementById('smetric-v66-update');if(!el){el=document.createElement('div');el.id='smetric-v66-update';el.setAttribute('role','status');el.setAttribute('aria-live','polite');document.body.appendChild(el)}el.textContent=message;requestAnimationFrame(()=>el.classList.add('visible'));setTimeout(()=>{el.classList.remove('visible');setTimeout(()=>el.remove(),350)},4500)}
 function status(worker){return new Promise(resolve=>{if(!worker)return resolve(null);const ch=new MessageChannel();let timer=setTimeout(()=>resolve(null),4500);ch.port1.onmessage=e=>{clearTimeout(timer);resolve(e.data)};try{worker.postMessage({type:'SMETRIC_OFFLINE_STATUS'},[ch.port2])}catch(e){clearTimeout(timer);resolve(null)}})}
 async function run(){if(running||!navigator.onLine)return;running=true;try{
- const reg=await navigator.serviceWorker.register(BASE+'seob-sw.js?v=281',{scope:BASE,updateViaCache:'none'});
+ const reg=await navigator.serviceWorker.register(BASE+'seob-sw.js?v=282',{scope:BASE,updateViaCache:'none'});
  await reg.update();
  // New worker may be installing; only report success after it has activated and cached all files.
  let worker=reg.active;if(reg.installing){await new Promise(resolve=>{const w=reg.installing;const timeout=setTimeout(resolve,18000);w.addEventListener('statechange',()=>{if(w.state==='activated'||w.state==='redundant'){clearTimeout(timeout);resolve()}})});worker=reg.active}
  if(reg.waiting){worker=reg.waiting}
  const result=await status(worker);
- if(result&&result.version==='v281'&&result.ready&&worker===reg.active){
+ if(result&&result.version==='v282'&&result.ready&&worker===reg.active){
    // Also refresh per-module registrations; they have their own offline scopes.
    const regs=await navigator.serviceWorker.getRegistrations();
    const locals=regs.filter(r=>r.scope!==reg.scope&&r.scope.startsWith(reg.scope)&&/\/(survey|drawing|schmidt|tilt)\/$/.test(r.scope));
    await Promise.allSettled(locals.map(r=>r.update()));
    const checks=await Promise.all(locals.map(r=>status(r.active)));
-   if(!checks.every(x=>x?.ready&&x.version==='v281'))return;
+   if(!checks.every(x=>x?.ready&&x.version==='v282'))return;
    let previous=null;try{previous=localStorage.getItem('sarch-offline-ready-release');localStorage.setItem('sarch-offline-ready-release','281')}catch(e){}
-   if(previous&&Number(previous)<281)toast('✓ S:ARCH v281 오프라인 업데이트 준비 완료');
+   if(previous&&Number(previous)<282)toast('✓ S:ARCH v282 오프라인 업데이트 준비 완료');
    
  }
 }catch(e){console.warn('SMETRIC v66 update:',e)}finally{running=false}}
@@ -800,7 +805,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)run()});
 <link rel="stylesheet" href="../sarch-shell-v145.css?v=147">
 <script defer src="../sarch-shell-v145.js?v=145"></script>
 <script defer src="../sarch-drawing-tools-v144.js?v=248"></script>
-<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=281"><script defer src="../sarch-theme-v214.js?v=281"></script><link rel="stylesheet" href="../sarch-ink-v233.css"><script src="../sarch-ink-v233.js"></script><script>
+<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=282"><script defer src="../sarch-theme-v214.js?v=282"></script><link rel="stylesheet" href="../sarch-ink-v233.css"><script src="../sarch-ink-v233.js"></script><script>
 (function(){
 function isInk(p){return !!p.sarchInk&&(p.kind==='stroke'||p.kind==='polygon'||p.kind==='annotation')}
 function asStroke(p){
@@ -842,4 +847,4 @@ function install(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
 })();
-</script></body></html>
+</script><script defer src="../sarch-mybox-files-v282.js"></script></body></html>
