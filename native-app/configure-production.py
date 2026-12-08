@@ -12,11 +12,11 @@ if mode=="migration":
         if name.endswith("SarchMybox.java"):
             s=s.replace('CALLBACK_SCHEME="com.sarch.fieldwork"','CALLBACK_SCHEME="com.sarch.fieldwork.next"').replace('String state="P"+nonce()','String state="N"+nonce()')
         elif name=="permissions.py":
-            s=s.replace('"scheme":"com.sarch.fieldwork"','"scheme":"com.sarch.fieldwork.next"').replace('el.text="S:ARCH"','el.text="S:ARCH 새 앱"')
+            s=s.replace('}scheme":"com.sarch.fieldwork"','}scheme":"com.sarch.fieldwork.next"').replace('el.text="S:ARCH"','el.text="S:ARCH 새 앱"')
         else:
             s=s.replace('PKG="com.sarch.fieldwork"','PKG="com.sarch.fieldwork.next"').replace('com.sarch.fieldwork://auth','com.sarch.fieldwork.next://auth')
         path.write_text(s)
     assert 'CALLBACK_SCHEME="com.sarch.fieldwork.next"' in (root/"android/SarchMybox.java").read_text()
-    assert '"scheme":"com.sarch.fieldwork.next"' in (root/"permissions.py").read_text()
+    assert '}scheme":"com.sarch.fieldwork.next"' in (root/"permissions.py").read_text()
     assert 'String state="N"+nonce()' in (root/"android/SarchMybox.java").read_text()
 print("Native target:",mode,version)
