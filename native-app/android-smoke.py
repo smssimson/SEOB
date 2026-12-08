@@ -1,6 +1,6 @@
 """Real Android WebView startup and navigation, reconnecting CDP after each page."""
 import subprocess,time,json,urllib.request,websocket
-PKG="com.sarch.fieldwork"
+PKG="com.sarch.fieldwork.myboxpreview"
 def adb(*args):return subprocess.check_output(["adb",*args],text=True,timeout=20).strip()
 def connect():
     pid=adb("shell","pidof",PKG).split()[0]
@@ -36,7 +36,7 @@ def navigate(expr):
     assert evaljs("(()=>{setTimeout(()=>{"+expr+"},500);return true})()")
     time.sleep(2)
 adb("logcat","-c")
-adb("shell","am","start","-W","-n",PKG+"/.MainActivity")
+adb("shell","am","start","-W","-n",PKG+"/com.sarch.fieldwork.MainActivity")
 home="document.readyState!=='loading' && document.querySelectorAll('.module').length===4 && !!window.SARCHNative?.enabled && document.querySelector('.module').getBoundingClientRect().width>0"
 wait(home)
 assert "HOME_READY" in adb("logcat","-d","-s","SARCH:I"),"Native startup overlay did not clear"
@@ -49,6 +49,15 @@ for module in ("survey","drawing","schmidt","tilt"):
     print("Android module ready:",module,flush=True)
     navigate("location.href='/SEOB/index.html'")
     wait(home)
+# Verify real native plugin path with a fresh, unauthenticated install: no browser opens.
+navigate("location.hash='#report'")
+wait("document.getElementById('rpMyboxFacility')?.getBoundingClientRect().width>0")
+assert evaljs("window.Capacitor.isPluginAvailable('SarchMybox')")
+navigate("document.getElementById('rpMyboxConstruction').click()")
+wait("!document.getElementById('rpNativeWorkspace').hidden && document.getElementById('rpNativeWorkspaceStatus').textContent.includes('로그인')")
+assert evaljs("location.hash==='#report' && location.hostname==='localhost'")
+assert evaljs("Array.from(document.querySelectorAll('#rpNativeWorkspace button')).some(b=>!b.hidden && b.textContent==='회사 계정 인증')")
+print("Native MYBOX region view and authentication-required state passed without external navigation",flush=True)
 assert "FATAL EXCEPTION" not in adb("logcat","-d","-s","AndroidRuntime:E")
 adb("shell","am","force-stop",PKG)
 print("Android emulator: home + all 4 modules passed",flush=True)

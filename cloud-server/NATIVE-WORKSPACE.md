@@ -8,3 +8,7 @@
 ## Android OAuth candidate
 - Redirect URI: `com.sarch.fieldwork:/oauth2redirect` (one slash after colon; exact match). Team host fixed to the previously shown Cloudflare team. Native plugin uses public dynamic registration, S256 PKCE, state verification, system browser only for interactive authentication, AES-GCM Android Keystore storage, serialized refresh and read-only scoped list calls. No token exposed to the WebView. Actual OAuth discovery/registration, Access ctx.access with bearer credentials, installed-device behavior remain unverified.
 - Candidate debug build is not a signed upgrade; do not replace production or uninstall any installed APK. No write operations.
+
+## 2026-12-08 safe side-by-side verification
+- Confirmed by user: Cloudflare Managed OAuth discovery, browser login with authorized office NAVER address, production read-only construction list returns real folders. Administrator Gmail is separate. No credentials recorded.
+- Preview APK is isolated as com.sarch.fieldwork.myboxpreview, uses existing approved redirect scheme, separate Android app storage, and cannot consume production web update feed. Production APK remains installed. CI compares original release signing certificate with candidate; no replacement unless signing compatibility and backup are verified. Added fresh-install native authentication-required UI smoke test. Actual OAuth login, token refresh, MYBOX reads from APK, and writes remain unverified. No write enablement.

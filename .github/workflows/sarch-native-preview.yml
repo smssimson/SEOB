@@ -4,7 +4,8 @@ on:
     branches: [mybox-native-workspace]
     paths:
       - 'native-app/**'
-      - '.github/workflows/sarch-native.yml'
+      - '.github/workflows/sarch-native-preview.yml'
+      - 'index.html'
   workflow_dispatch:
 concurrency:
   group: sarch-native-brand-${{ github.ref }}
@@ -49,6 +50,8 @@ jobs:
           assert n == 1, 'versionCode not found'
           s,n=re.subn(r'\bversionName\s+[\"\'][^\"\']+[\"\']', 'versionName "1.0.277"',s,count=1)
           assert n == 1, 'versionName not found'
+          s,n=re.subn(r'\bapplicationId\s+["\'][^"\']+["\']', 'applicationId "com.sarch.fieldwork.myboxpreview"',s,count=1)
+          assert n == 1, 'applicationId not found'
           p.write_text(s)
           PY
       - name: Build Android test APK
@@ -94,10 +97,24 @@ jobs:
           path: native-app/artifacts/SARCH-v277-MYBOX-preview.apk
           if-no-files-found: error
           retention-days: 30
-      - name: Inspect candidate signing certificate
+      - name: Verify isolated package and compare existing release certificate
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
-          "$APKSIGNER" verify --print-certs native-app/artifacts/SARCH-v277-MYBOX-preview.apk
+          set -euo pipefail
+          SDKTOOLS="$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)")"
+          apk=native-app/artifacts/SARCH-v277-MYBOX-preview.apk
+          "$SDKTOOLS/aapt" dump badging "$apk" > /tmp/sarch-badging.txt
+          grep -F "package: name='com.sarch.fieldwork.myboxpreview'" /tmp/sarch-badging.txt
+          mkdir -p /tmp/sarch-existing
+          gh release download sarch-v229-android-test --repo "$GITHUB_REPOSITORY" --pattern SARCH-v229.apk --dir /tmp/sarch-existing
+          "$SDKTOOLS/apksigner" verify --print-certs /tmp/sarch-existing/SARCH-v229.apk > /tmp/sarch-old-cert
+          "$SDKTOOLS/apksigner" verify --print-certs "$apk" > /tmp/sarch-new-cert
+          old=$(grep 'certificate SHA-256 digest:' /tmp/sarch-old-cert)
+          new=$(grep 'certificate SHA-256 digest:' /tmp/sarch-new-cert)
+          printf '%s\n%s\n' "$old" "$new"
+          if [ "$old" = "$new" ]; then echo 'Original APK signing certificate matches preview'; else echo 'Original APK signing certificate differs; do NOT replace installed application'; fi
+          echo 'Preview has separate package and storage'
       - name: Enable emulator hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
