@@ -1,4 +1,5 @@
 name: SARCH permanent Android APK
+# Retry migration build with corrected Android manifest callback mapping.
 on:
   push:
     branches: [main]
