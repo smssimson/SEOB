@@ -161,7 +161,7 @@ export async function handle(req,env,fetcher=workerFetch,ctx){
    if(!Object.hasOwn(LAWS,law)||region||site||u.searchParams.getAll("law").length!==1||u.searchParams.getAll("path").length!==1||u.searchParams.getAll("file").length!==1)fail(400,"업무 경로 확인 필요");
    let path;try{path=JSON.parse(u.searchParams.get("path"))}catch{fail(400,"잘못된 폴더 경로")}
    const file=u.searchParams.get("file");if(!Array.isArray(path)||path.length>20||!path.every(ident)||new Set(path).size!==path.length||!ident(file))fail(400,"파일 경로 확인 필요");
-   return service.download(law,path,file,true);
+   return await service.download(law,path,file,true);
   }
   // Nested read-only browser fallback for the existing original APK.
   if(u.pathname==="/browse"){
