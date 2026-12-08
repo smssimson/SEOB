@@ -20,3 +20,8 @@
 ## App v275 (2026-12-07)
 - Supersedes v274 private-network routing with the user-confirmed centralized Cloudflare Worker URL: https://sarch-mybox.smssimson.workers.dev. All dashboard, law, quick and recent links use this origin. Removed Tailscale address setup UI; no per-device setup or local tokens. Existing local data, report drafts, four field modules and native startup compatibility retained.
 - External top-level browser navigation preserves Cloudflare cookie authentication; no token injection, no iframe, no bypass. Cloudflare Access global session duration must be set in the account dashboard (one month maximum) and valid global sessions automatically renew application tokens on access. GitHub deploy has no permission to edit Access account policy. Actual tablet browser handoff and authentication remain to be verified. MYBOX remains read-only; write/quick-create functionality is not verified and is not enabled in this release.
+
+
+## S:ARCH v276 native browser compatibility (2026-12-08)
+- Native APK with a registered Capacitor Browser plugin opens the fixed central MYBOX origin in an app-presented system browser (Android Custom Tabs). Existing auth remains top-level. All dashboard links including recent work use the same guarded handler. No credentials, iframe, bypass, or new data paths.
+- If the installed APK lacks the native Browser plugin, existing external-browser links remain functional; if opening fails, the next deliberate tap uses the existing secure fallback. Web/PWA links are unchanged. Actual installed v229 plugin registration and device behavior are not verified; a native APK build with Browser registered may still be required. Do not uninstall or clear user data. Existing Cloudflare Access and ENABLE_WRITES=false unchanged.

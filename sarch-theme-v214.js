@@ -677,7 +677,7 @@ async function paintShinchanHomeCard(c,canvas,i){
  c.fillStyle=skyFade;c.fillRect(0,0,canvas.width,canvas.height);c.restore();
 }
 async function cardArt(card,theme,i,source){
- if(card.dataset.sarchSceneVersion===theme+"-275"&&card.querySelector(".sarch-v214-scene")){
+ if(card.dataset.sarchSceneVersion===theme+"-276"&&card.querySelector(".sarch-v214-scene")){
   card.querySelectorAll(".sarch-theme-card-character,.sarch-v206-scene").forEach(el=>el.remove());
   return;
  }
@@ -691,7 +691,7 @@ async function cardArt(card,theme,i,source){
  if(document.body.dataset.theme!==theme||wrap.dataset.theme!==theme||!wrap.isConnected)return;
  wrap.replaceChildren(canvas);
  if(WORK_NAMES[theme])wrap.title=WORK_NAMES[theme][i];
- card.dataset.sarchSceneVersion=theme+"-275";card.classList.add("sarch-v214-ready");
+ card.dataset.sarchSceneVersion=theme+"-276";card.classList.add("sarch-v214-ready");
  card.querySelectorAll(".sarch-theme-card-character,.sarch-v206-scene,.sarch-v211-scene").forEach(n=>n.remove());
 }
 const BUTTON_GLYPHS={

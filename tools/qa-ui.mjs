@@ -984,7 +984,7 @@ async function checkThemes(width,height){
  await page.goto(root,{waitUntil:"load"});
  await page.locator("#sarchGlobalTheme").waitFor({state:"attached"});
  const chooser=await page.locator("#sarchWorkChooser").isVisible();
- report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v275");
+ report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v276");
  report("home-"+width,"startup chooser visible without splash",chooser&&await page.locator("#sarchSplash141").count()===0);
  await page.locator("#sarchGoReport").click();
  await page.locator("#rpMyboxFacility").waitFor({state:"visible"});
@@ -1023,7 +1023,7 @@ async function checkThemes(width,height){
   await page.locator("#sarchGlobalTheme").selectOption(theme);
   await page.waitForFunction(t=>[...document.querySelectorAll(".modules .module")].length===4&&
    [...document.querySelectorAll(".modules .module")].every(c=>
-    c.dataset.sarchSceneVersion===t+"-275"&&
+    c.dataset.sarchSceneVersion===t+"-276"&&
     c.querySelectorAll(".sarch-v214-scene").length===1&&
     c.querySelector(".sarch-v214-scene canvas")?.width===600),theme,{timeout:30000});
   const outcome=await page.evaluate(async t=>{
@@ -1101,7 +1101,7 @@ async function checkNativeHome(width,height,path){
   await nav.getByText("업무 선택",{exact:true}).tap();
   await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
   const visible=await nav.locator("a").evaluateAll(els=>els.length===3&&els.every(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>=40&&r.left>=0&&r.right<=innerWidth&&s.visibility==="visible"}));
-  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v275");
+  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v276");
   await nav.getByText("현장업무",{exact:true}).tap();
   await page.locator("#sarchFieldView").waitFor({state:"visible"});
   report(id,"field four modules on same native entry",new URL(page.url()).pathname===path&&await page.locator("#sarchFieldView .module").count()===4);
@@ -1116,13 +1116,22 @@ async function checkNativeHome(width,height,path){
   const popup=await popupPromise;await popup.waitForLoadState("domcontentloaded");
   report(id,"report opens external top-level browser context without losing native home",popup.url()==="https://sarch-mybox.smssimson.workers.dev/?law=construction"&&new URL(page.url()).pathname===path&&await page.locator("#rpMyboxEntry").isVisible());
   await popup.close();
+  await page.evaluate(()=>{window.__myboxInApp=[];window.Capacitor.isPluginAvailable=n=>n==="Browser";window.Capacitor.Plugins.Browser={open:async opts=>{window.__myboxInApp.push(opts)}}});
+  await page.locator("#rpMyboxConstruction").tap();
+  await page.waitForFunction(()=>window.__myboxInApp.length===1);
+  report(id,"native Browser plugin receives authenticated fixed MYBOX URL without leaving app home",await page.evaluate(()=>window.__myboxInApp[0].url==="https://sarch-mybox.smssimson.workers.dev/?law=construction")&&new URL(page.url()).pathname===path&&await page.locator("#rpMyboxEntry").isVisible());
+  await page.evaluate(()=>{window.Capacitor.Plugins.Browser.open=async()=>{throw Error("native browser unavailable")}});
+  await page.locator("#rpMyboxConstruction").tap();
+  await page.locator("#rpMyboxOpenStatus").waitFor({state:"visible"});
+  const retryPopup=page.waitForEvent("popup");await page.locator("#rpMyboxConstruction").tap();const fallback=await retryPopup;await fallback.waitForLoadState("domcontentloaded");
+  report(id,"failed native browser permits user-initiated secure external fallback",fallback.url()==="https://sarch-mybox.smssimson.workers.dev/?law=construction");await fallback.close();
   await page.reload({waitUntil:"load"});await page.locator("#rpMyboxFacility").waitFor({state:"visible"});
   report(id,"fixed endpoint persists on restart and recent link uses central origin",await page.locator("#rpMyboxFacility").getAttribute("href")==="https://sarch-mybox.smssimson.workers.dev/?law=facility"&&await page.locator("#rpDashRecent a").getAttribute("href")==="https://sarch-mybox.smssimson.workers.dev/?law=construction");
   await nav.getByText("업무 선택",{exact:true}).tap();
   await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
   await page.locator("#sarchManualUpdate").tap();
-  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===275));
-  report(id,"native update only, status node preserved",await page.evaluate(()=>!!document.getElementById("sarchUpdateStatus")&&!document.getElementById("sarch-home-update-v275")&&window.SARCHNativeBundle===true));
+  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===276));
+  report(id,"native update only, status node preserved",await page.evaluate(()=>!!document.getElementById("sarchUpdateStatus")&&!document.getElementById("sarch-home-update-v276")&&window.SARCHNativeBundle===true));
   await page.screenshot({path:folder+"/"+id+".png"});
  }catch(e){report(id,"native home smoke",false,String(e).slice(0,400))}finally{await context.close()}
 }

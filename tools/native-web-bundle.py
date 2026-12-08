@@ -2,7 +2,7 @@
 import json, pathlib, shutil, re, sys, zipfile, hashlib
 MODULES=("survey","drawing","schmidt","tilt")
 EXTS={".html",".htm",".js",".mjs",".css",".json",".webmanifest",".svg",".png",".jpg",".jpeg",".webp",".gif",".ico",".woff",".woff2",".ttf",".wasm",".xlsx",".xls",".pdf",".map",".txt",".avif",".otf",".bin",".data",".hwpx",".hwp",".docx"}
-WEB_SCRIPTS={"smetric-offline-v60","sm-offline-registration-v40","sm64-version-check","smetric-v66-auto-update","smetric-update-v82","smetric-update-v95-silent","sarch-manual-update-v128","sarch-android-install-v155","sarch-home-update-v275"}
+WEB_SCRIPTS={"smetric-offline-v60","sm-offline-registration-v40","sm64-version-check","smetric-v66-auto-update","smetric-update-v82","smetric-update-v95-silent","sarch-manual-update-v128","sarch-android-install-v155","sarch-home-update-v276"}
 def prepare(source, www):
     source=pathlib.Path(source).resolve(); www=pathlib.Path(www).resolve()
     www.mkdir(parents=True,exist_ok=True)
@@ -44,8 +44,8 @@ def prepare(source, www):
             s=s.replace('title="GitHub 배포 후 최신 버전 확인">↻ 업데이트','title="Android 최신 버전 확인">↻ 수동 업데이트')
             s=s.replace('</body>','<script defer src="./sarch-native-update-v230.js"></script></body>')
             assert 'id="sarchManualUpdate"' in s and 'sarch-native-update-v230.js' in s
-            assert 'id="sarchHomeNav"' in s and 'id="sarch-home-navigation-v275"' in s
-            assert 'id="sarch-home-update-v275"' not in s
+            assert 'id="sarchHomeNav"' in s and 'id="sarch-home-navigation-v276"' in s
+            assert 'id="sarch-home-update-v276"' not in s
         page.write_text(s,encoding="utf-8")
     quick=app/"sarch-quick-nav-v139.js"
     q=re.sub(r'path:"(survey|drawing|schmidt|tilt)/"',r'path:"\1/index.html"',quick.read_text(encoding="utf-8"))
