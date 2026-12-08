@@ -536,7 +536,7 @@ const home271=read("index.html");
 ok(home271.includes('id="sarchHomeNav"')&&home271.includes('id="sarchManualUpdate"')&&home271.includes("수동 업데이트 확인")&&!home271.includes('id="smetric-v66-auto-update"')&&read("seob-sw.js").includes("Home is release-coherent cache-first"),"persistent home menu, manual update and single deferred update flow");
 
 const home272=read("index.html"),native272=read("tools/native-web-bundle.py");
-ok(home272.includes("sarch-home-navigation-v278")&&home272.includes("event.preventDefault();if(location.hash!==hash)location.hash=hash")&&home272.includes("display:flex!important;visibility:visible!important")&&native272.includes("window.SARCHNativeBundle=true")&&native272.includes('"sarch-home-update-v278"'),"home navigation survives native base URL and uses one updater");
+ok(home272.includes("sarch-home-navigation-v281")&&home272.includes("event.preventDefault();if(location.hash!==hash)location.hash=hash")&&home272.includes("display:flex!important;visibility:visible!important")&&native272.includes("window.SARCHNativeBundle=true")&&native272.includes('"sarch-home-update-v281"'),"home navigation survives native base URL and uses one updater");
 
 const nativeCompat273=read("index.html");
 ok(nativeCompat273.includes('if(window.SARCHNativeBundle&&!location.hash){history.replaceState(null,"",location.pathname+location.search+"#field")')&&nativeCompat273.includes('href="#choose" id="sarchHomeLink"'),"legacy Android startup opens visible field cards, explicit chooser stays accessible");
@@ -545,7 +545,10 @@ const mybox275=read("index.html");
 ok(mybox275.includes("https://sarch-mybox.smssimson.workers.dev/?law=facility")&&mybox275.includes("https://sarch-mybox.smssimson.workers.dev/?law=construction")&&!/rpConnectionPanel|rpConnectionToggle|rpCompanionRoute|127\.0\.0\.1:8767|\.ts\.net/.test(mybox275)&&!mybox275.includes("mbx_pat_"),"fixed central MYBOX routes without device setup, loopback or credentials");
 
 const inApp276=read("index.html");
-ok(inApp276.includes("sarch-mybox-inapp-v278")&&inApp276.includes('cap.isPluginAvailable("Browser")')&&inApp276.includes("cap.Plugins.Browser.open({url,toolbarColor")&&inApp276.includes("u.origin!==origin"),"native registered browser routing with unchanged authenticated origin and safe fallback");
+ok(inApp276.includes("sarch-mybox-inapp-v281")&&inApp276.includes('cap.isPluginAvailable("Browser")')&&inApp276.includes("cap.Plugins.Browser.open({url,toolbarColor")&&inApp276.includes("u.origin!==origin"),"native registered browser routing with unchanged authenticated origin and safe fallback");
 
 const apkDownload278=read("index.html");
 ok(apkDownload278.includes('공유 앱 설치</button><a id="sarchDownloadApk" href="https://github.com/smssimson/SEOB/releases/download/sarch-v229-android-test/SARCH-v229.apk"')&&read("tools/native-web-bundle.py").includes('id="sarchDownloadApk"'),"adjacent PWA and existing Android APK download controls; removed from native bundle");
+
+const nested281=read("index.html");
+ok(nested281.includes("if(!supportsNative())return;")&&nested281.includes("bridge.list({law:next.law,path:next.path})")&&nested281.includes("res.protocol!==2")&&nested281.includes("path.slice(0,-1)"),"native workspace full folder path and guarded legacy fallback");
