@@ -15,3 +15,6 @@
 
 ## 2026-12-08 emulator retry
 - Run 47989478491 built and uploaded APK, verified isolated package and installed successfully on emulator. Emulator then disconnected before WebView startup confirmation; unbounded diagnostic adb logcat waited for absent device until 30-minute cancellation. Signing certificate comparison confirms original v229 and preview signatures differ; no in-place update or uninstall of original app. Bounded diagnostic commands, disconnect fail-fast, explicit emulator boot/step limits and cold boot configuration added; emulator stability and actual app behavior still require rerun. Production branch unchanged.
+
+## Emulator retry 2
+- Run 47993612168: APK build, installation, and real native home startup passed; first subsequent WebView CDP /json query timed out, while adb still reported device connected. No successful MYBOX screen or four-module test yet. Reuse debugger connection, bounded retries for transient CDP queries, test native MYBOX authentication-required state first, retain all four module checks. No production or Cloudflare changes.
