@@ -122,6 +122,14 @@ export async function handle(req,env,fetcher=workerFetch,ctx){
    return page("MYBOX 폴더 연결 확인",html+'<a href="/">← 보고서업무</a>');
   }
   if(u.pathname==="/api/status"&&req.method==="GET"){await service.scope("facility",[]);await service.scope("construction",[]);return json({connected:true,writes:env.ENABLE_WRITES==="true"})}
+  // Read-only application transport. Access identity and exact folder scope are still mandatory.
+  if(u.pathname==="/api/workspace"){
+   if(req.method!=="GET")fail(405,"목록 조회만 지원합니다.");
+   if(!Object.hasOwn(LAWS,law))fail(400,"업무 분류 선택 필요");
+   const parent=await service.scope(law,ids);
+   const items=(await service.list(parent)).filter(x=>x.type===(ids.length===2?"file":"folder")).map(x=>({id:x.id,name:String(x.name??""),type:x.type}));
+   return json({protocol:1,law,region,site,items,readOnly:true});
+  }
   if(u.pathname!=="/")fail(404,"없는 화면");
   if(!law&&req.method==="GET")return page("보고서업무",'<small>'+esc(email)+' · '+(env.ENABLE_WRITES==="true"?"쓰기 허용":"읽기 전용 검증")+'</small><p><a href="/?law=facility">1.시특법</a><a href="/?law=construction">2.건진법</a></p>'+((env.ENABLE_WRITES!=="true"&&!(env.FACILITY_ROOT_ID&&env.CONSTRUCTION_ROOT_ID))?'<p><a href="/setup/mybox">MYBOX 폴더 연결 확인</a></p>':''));
   if(!Object.hasOwn(LAWS,law))fail(400,"업무 분류 선택 필요");

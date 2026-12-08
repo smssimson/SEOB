@@ -1,0 +1,6 @@
+# APK 내부 MYBOX 화면 (개발 브랜치, 배포 금지)
+- 사용자 확정 요구: 지역 보기는 외부 브라우저/Custom Tabs/iframe이 아니라 S:ARCH 앱 자체 화면. 기존 v276 운영 연결은 유지.
+- 이 브랜치에 읽기 전용 JSON `GET /api/workspace?law=facility&region=...&site=...` 및 APK 내 자체 목록 UI 초안을 추가. 기존 Access 인증, 이메일 허용 목록, 폴더 범위 검사 그대로 사용. 쓰기, 파일 열기, 보고서 저장은 아직 연결하지 않음.
+- 다음 필수 작업: 실제 Android 네이티브 소스에서 SarchMybox 플러그인 구현 및 등록. list({law,region,site})는 고정 HTTPS 서버의 /api/workspace만 호출하고 응답 JSON을 전달한다. Cloudflare Managed OAuth 등 사용자 기반 인증의 공식 지원 여부 및 실제 Worker ctx.access 호환성을 검증한 뒤, OAuth 인증 및 갱신을 네이티브에서 구현하고 토큰은 Android 보안 저장소에서만 관리한다. 초기 인증이 필요할 수 있으나 지역 조회마다 브라우저를 열지 않는다. 공유 서비스 토큰/PAT의 APK 삽입 금지. 인증 실패 시 목록 대신 오류 표시. 
+- Cloudflare Worker 배포 권한 및 실제 APK 네이티브 프로젝트 미확보. 운영 Worker 설정은 변경하지 않았으며 main에 병합 금지. 승인된 테스트 계정으로 인증/지역·현장 조회, 기기 회귀 및 기존 자료 유지 검증 후 릴리스 버전 전체 동기화 필요.
+- 기존 네이티브 브리지의 서명/패키지명/업데이트 경로를 유지해야 기존 사용자 자료 보호가 가능하다.
