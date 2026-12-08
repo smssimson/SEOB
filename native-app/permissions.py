@@ -20,13 +20,13 @@ if platform=="android":
     filt=ET.SubElement(callback,"intent-filter")
     ET.SubElement(filt,"action",{"{"+ns+"}name":"android.intent.action.VIEW"})
     for cat in ("android.intent.category.DEFAULT","android.intent.category.BROWSABLE"): ET.SubElement(filt,"category",{"{"+ns+"}name":cat})
-    ET.SubElement(filt,"data",{"{"+ns+"}scheme":"com.sarch.fieldwork.myboxpreview280","{"+ns+"}host":"auth","{"+ns+"}path":"/oauth2redirect"})
+    ET.SubElement(filt,"data",{"{"+ns+"}scheme":"com.sarch.fieldwork.myboxpreview281","{"+ns+"}host":"auth","{"+ns+"}path":"/oauth2redirect"})
     tree.write(path,encoding="utf-8",xml_declaration=True)
     # The preview app has its own Android package and visible launcher name.
     strings=build/"android/app/src/main/res/values/strings.xml"
     st_names=ET.parse(strings)
     for el in st_names.getroot().findall("string"):
-        if el.get("name") in ("app_name","title_activity_main"): el.text="S:ARCH MYBOX 테스트 280"
+        if el.get("name") in ("app_name","title_activity_main"): el.text="S:ARCH MYBOX 281"
     st_names.write(strings,encoding="utf-8",xml_declaration=True)
     # Same dark window background at the OS splash, Activity and WebView stages.
     styles=build/"android/app/src/main/res/values/styles.xml"

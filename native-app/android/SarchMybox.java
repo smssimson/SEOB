@@ -27,7 +27,7 @@ public class SarchMybox extends Plugin {
     static final String ORIGIN="https://sarch-mybox.smssimson.workers.dev";
     static final String ISSUER="https://shy-term-6787.cloudflareaccess.com";
     static final String REDIRECT=ORIGIN+"/oauth/android-return";
-    static final String CALLBACK_SCHEME="com.sarch.fieldwork.myboxpreview280";
+    static final String CALLBACK_SCHEME="com.sarch.fieldwork.myboxpreview281";
     static final String KEY="sarch_mybox_oauth_v1";
     static final String PATH="/cdn-cgi/access/oauth/";
     private static final ExecutorService io=Executors.newSingleThreadExecutor();
@@ -152,7 +152,7 @@ public class SarchMybox extends Plugin {
             }
             String verifier,challenge;
             do{verifier=nonce();challenge=b64(MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)));}while(!Character.isLetterOrDigit(challenge.charAt(0)));
-            String state=nonce();data.put("state",state).put("verifier",verifier).put("pendingAt",System.currentTimeMillis());save(data);
+            String state="M"+nonce();data.put("state",state).put("verifier",verifier).put("pendingAt",System.currentTimeMillis());save(data);
             String uri=ISSUER+PATH+"authorization?"+form("client_id",data.getString("client"),"redirect_uri",REDIRECT,"response_type","code","code_challenge",challenge,"code_challenge_method","S256","resource",ORIGIN,"state",state);
             getActivity().runOnUiThread(()->{try{
                 Intent browser=new Intent(Intent.ACTION_VIEW,Uri.parse(uri));browser.addCategory(Intent.CATEGORY_BROWSABLE);
@@ -165,11 +165,17 @@ public class SarchMybox extends Plugin {
     }
     @PluginMethod public void list(PluginCall call){
         io.execute(()->{try{
-            String law=call.getString("law",""),region=call.getString("region",""),site=call.getString("site","");
-            if(!("facility".equals(law)||"construction".equals(law))||region.length()>512||site.length()>512||(!site.isEmpty()&&region.isEmpty()))throw new IOException("invalid scope");
+            String law=call.getString("law","");
+            JSONArray path=call.getArray("path");
+            if(!("facility".equals(law)||"construction".equals(law))||path==null||path.length()>20)throw new IOException("invalid scope");
+            java.util.HashSet<String> seen=new java.util.HashSet<>();
+            for(int i=0;i<path.length();i++){
+                Object part=path.get(i);
+                if(!(part instanceof String)||((String)part).isEmpty()||((String)part).length()>512||!seen.add((String)part))throw new IOException("invalid path");
+            }
             JSONObject data=read();consumeCallback(data);
             if(data.optLong("until")<=System.currentTimeMillis()+30000||data.optString("access").isEmpty())refresh(data);
-            String url=ORIGIN+"/api/workspace?"+form("law",law,"region",region,"site",site);
+            String url=ORIGIN+"/api/workspace?"+form("law",law,"path",path.toString());
             JSONObject result;
             try{result=request(url,"GET",null,null,data.getString("access"));}
             catch(HttpFailure e){
@@ -178,9 +184,9 @@ public class SarchMybox extends Plugin {
                 try{result=request(url,"GET",null,null,data.getString("access"));}
                 catch(HttpFailure again){throw new OAuthStage("API_HTTP_"+again.code);}
             }
-            if(result.optInt("protocol")!=1||!law.equals(result.optString("law"))||!region.equals(result.optString("region"))||!site.equals(result.optString("site"))||!result.optBoolean("readOnly")||result.optJSONArray("items")==null)throw new IOException("workspace response");
+            if(result.optInt("protocol")!=2||!law.equals(result.optString("law"))||result.optJSONArray("path")==null||!path.toString().equals(result.getJSONArray("path").toString())||!result.optBoolean("readOnly")||result.optJSONArray("items")==null)throw new OAuthStage("WORKSPACE_PROTOCOL");
             // Only scoped list data crosses the WebView bridge. OAuth secrets stay native.
-            call.resolve(new JSObject().put("protocol",1).put("law",law).put("region",region).put("site",site).put("readOnly",true).put("items",result.getJSONArray("items")));
+            call.resolve(new JSObject().put("protocol",2).put("law",law).put("path",path).put("readOnly",true).put("items",result.getJSONArray("items")));
         }catch(Exception e){fail(call,e);}});
     }
 }
