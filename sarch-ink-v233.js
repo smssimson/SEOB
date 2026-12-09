@@ -137,10 +137,10 @@ function open(options){
  function note(t){message.textContent=t;clearTimeout(msgTimer);msgTimer=setTimeout(()=>message.textContent="",2600)}
  function checkpoint(){undo.push(clone(strokes));if(undo.length>70)undo.shift();redo=[]}
  function restore(from,to){if(!from.length)return;to.push(clone(strokes));strokes=from.pop();selected.clear();draw()}
- function size(){const r=canvas.getBoundingClientRect();cw=Math.max(1,r.width);ch=Math.max(1,r.height);dpr=Math.min(window.devicePixelRatio||1,3);canvas.width=Math.round(cw*dpr);canvas.height=Math.round(ch*dpr);draw()}
+ function size(){const r=window.SARCHPen283?SARCHPen283.rect(canvas):canvas.getBoundingClientRect();cw=Math.max(1,r.width);ch=Math.max(1,r.height);dpr=Math.min(window.devicePixelRatio||1,3);canvas.width=Math.round(cw*dpr);canvas.height=Math.round(ch*dpr);draw()}
  function transform(){scale=Math.max(.0001,Math.min((cw-20)/world.w,(ch-20)/world.h))*zoom;offset={x:cw/2-(world.x+world.w/2)*scale+pan.x,y:ch/2-(world.y+world.h/2)*scale+pan.y}}
  function draw(){
-  transform();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle="#151515";ctx.fillRect(0,0,cw,ch);ctx.translate(offset.x,offset.y);ctx.scale(scale,scale);
+  transform();ctx.setTransform(canvas.width/cw,0,0,canvas.height/ch,0,0);ctx.fillStyle="#151515";ctx.fillRect(0,0,cw,ch);ctx.translate(offset.x,offset.y);ctx.scale(scale,scale);
   ctx.save();ctx.beginPath();ctx.rect(world.x,world.y,world.w,world.h);ctx.clip();ctx.fillStyle=dark?"#101010":"#fff";ctx.fillRect(world.x,world.y,world.w,world.h);
   if(bg)ctx.drawImage(bg,world.x,world.y,world.w,world.h);
   if(guide){ctx.strokeStyle=dark?"#ffffff25":"#00000020";ctx.lineWidth=1/scale;for(let y=world.y+40;y<world.y+world.h;y+=40){ctx.beginPath();ctx.moveTo(world.x,y);ctx.lineTo(world.x+world.w,y);ctx.stroke()}}
@@ -156,7 +156,7 @@ function open(options){
   el.querySelectorAll("[data-color]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.color===color)));el.querySelector(".inkselection").hidden=!selected.size&&!clipboard.length;
   el.querySelector("[data-zoom]").textContent=Math.round(zoom*100)+"%";
  }
- function local(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+ function local(e){if(window.SARCHPen283)return SARCHPen283.point(canvas,e,cw,ch);const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*cw/Math.max(1,r.width),y:(e.clientY-r.top)*ch/Math.max(1,r.height)}}
  function pos(e,limit=true){let q=local(e),x=(q.x-offset.x)/scale,y=(q.y-offset.y)/scale;return limit?{x:clamp(x,world.x,world.x+world.w),y:clamp(y,world.y,world.y+world.h)}:{x,y}}
  function zoomAt(f,p){if(locked)return;const n=clamp(zoom*f,.5,8),ratio=n/zoom;pan.x=p.x-cw/2-(p.x-cw/2-pan.x)*ratio;pan.y=p.y-ch/2-(p.y-ch/2-pan.y)*ratio;zoom=n;draw()}
  function clearHold(){clearTimeout(hold);hold=0;holdAnchor=null}
