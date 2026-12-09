@@ -214,9 +214,9 @@ const measuredFn=new Function('isCrackDefect','function measuredQty(d){'+measure
 ok(Math.abs(measuredFn({manualSpec:'300X300X2EA'})-0.18)<0.000001,'manual dimensions calculate quantity when unambiguous');
 ok(measuredFn({manualSpec:'2EA',width:300,length:300})===null,'EA-only manual input does not accidentally use stale preset dimensions');
 
-ok(read('survey/sw.js').includes('sarch-defect-status-v157.js?v=291')&&rootSWCacheCheck(),'photo-ordered nine-column XLSX cache updated');
+ok(read('survey/sw.js').includes('sarch-defect-status-v157.js?v=292')&&rootSWCacheCheck(),'photo-ordered nine-column XLSX cache updated');
 ok(read('survey/sw.js').includes("sarch-share-inbox-v1")&&read('survey/sw.js').includes("req.formData()"),'independently installed survey app stages received files safely');
-function rootSWCacheCheck(){return read('seob-sw.js').includes('sarch-defect-status-v157.js?v=291')}
+function rootSWCacheCheck(){return read('seob-sw.js').includes('sarch-defect-status-v157.js?v=292')}
 const rootManifest=JSON.parse(read('manifest.webmanifest'));
 ok(rootManifest.share_target?.action==='/SEOB/share-target','installed app accepts Android file shares');
 ok(rootManifest.share_target?.params?.files?.[0]?.accept?.includes('.json'),'JSON extension registered for share target');
@@ -573,5 +573,9 @@ const survey290=read('survey/index.html');
 ok(survey290.includes('function sm290DeleteLinked(')&&survey290.includes('r.owner===owner')&&survey290.includes('window.SARCHNative.deleteGalleryPhoto(token)')&&survey290.includes('!await flushSave()'),'gallery deletion uses exact same-site token only after saving');
 ok(survey290.includes('delete d.galleryRefs;')&&survey290.includes('galleryRef:sm290Ref(capture?token:null,ownerSite)')&&survey290.includes("galleryRef:null"),'clones do not inherit gallery ownership and front photos track captures');
 
-// v291: only CAD opt-in allows touch navigation while keeping stylus-only editing.
+// v292: only CAD opt-in allows touch navigation while keeping stylus-only editing.
 ok(read('drawing/index.html').includes('stylusOnly:true,touchNavigation:true')&&read('sarch-ink-v233.js').includes('if(!opt.touchNavigation)return;')&&read('sarch-ink-v233.js').includes('if(activePen!==null||drag||draft||!textpanel.hidden)return;')&&read('sarch-ink-v233.js').includes('zoomAt(next.d/prev.d,next.c)'),'two-finger CAD zoom is isolated from ink and active pen');
+
+// v292: separate photo-only album and shared photo viewer without changing source photos.
+ok(read('survey/index.html').includes('id="frontNonstructural"')&&read('survey/index.html').includes('state.albumPhotos.nonstructural.push(...added)'),'nonstructural photo collection stored in site album');
+for(const m of ['survey','schmidt','tilt'])ok(read(m+'/index.html').includes('id="sarchPhotoViewer292"')&&read(m+'/index.html').includes('dialog.showModal()'),m+' full size photo viewer');
