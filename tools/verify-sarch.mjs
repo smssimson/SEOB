@@ -110,11 +110,11 @@ const originalReportState=JSON.stringify(sampleState);
 const groupedRows=reportAPI.groups(sampleState)[0][1];
 ok(groupedRows.length===6,'six original defects remain separate XLSX rows regardless of visual grouping');
 ok(groupedRows.map(x=>x.d.id).join('|')==='11|12|13|14|15|16','XLSX preserves original defect order and numbers');
-ok(groupedRows[1].d.id===12&&groupedRows[2].d.id===13&&groupedRows[2].reportDefect===groupedRows[1].d&&groupedRows[2].cause==='대표 원인','XLSX repeats the first group member description while keeping individual source ids');
+ok(groupedRows[1].d.id===12&&groupedRows[2].d.id===13&&groupedRows[2].reportDefect===groupedRows[2].d&&groupedRows[2].cause==='다른 원인','XLSX preserves each grouped original description and source id');
 const zipContents={};
 reportAPI.build({file:(path,content)=>zipContents[path]=content},sampleState);
 const sheetOutput=zipContents['xl/worksheets/sheet1.xml'];
-ok(!sheetOutput.includes('>2,3,5</t>')&&sheetOutput.includes('대표 원인')&&!sheetOutput.includes('다른 원인'),'XLSX shows individual photo-numbered rows but only leader cause/description');
+ok(!sheetOutput.includes('>2,3,5</t>')&&sheetOutput.includes('대표 원인')&&sheetOutput.includes('다른 원인'),'XLSX shows individual photo-numbered rows with original causes');
 ok(sheetOutput.includes('A1:I1')&&sheetOutput.includes('A2:I2')&&sheetOutput.includes('조치 필요사항')&&!sheetOutput.includes('사진</t>'),'grouped XLSX has nine columns without photo column');
 ok(JSON.stringify(sampleState)===originalReportState&&sampleState.defects.length===6&&sampleState.defects[2].photos[0]==='photo13','XLSX grouping never mutates existing defect records or photos');
 const mergedExample=[
@@ -128,7 +128,7 @@ const mergedState={project:'가톨릭관동대 정밀안전점검',pages:[{name:
 const mergedOriginal=JSON.stringify(mergedState);
 const mergedRows=reportAPI.groups(mergedState)[0][1];
 ok(mergedRows.slice(-4).map(x=>x.number).join('|')==='29|30|31|32','merged defect numbering 29-32 stays separate and photo-ordered');
-ok(mergedRows.slice(-4).every(x=>x.reportDefect===mergedExample[0]&&x.cause==='대표 누수 원인'),'grouped defect rows share first record including cause');
+ok(mergedRows.slice(-4).every((x,i)=>x.reportDefect===mergedExample[i]&&x.cause===mergedExample[i].causeEstimate),'grouped defect rows retain each original record including cause');
 const mergedZip={};reportAPI.build({file:(k,v)=>mergedZip[k]=v},mergedState);
 const mergedXml=mergedZip['xl/worksheets/sheet1.xml'];
 function mergedCell(column,number){
@@ -138,8 +138,8 @@ function mergedCell(column,number){
 for(let nr=29;nr<=32;nr++){
  const row=nr+3;
  const actual=['B','C','D','E','F','G','H','I'].map(c=>mergedCell(c,row));
- const leader=['지상4층','천장','누수흔적','0.8','3.0','-','대표 누수 원인','수분 유입 원인 확인 및 방수·배수상태 점검 후 보수 검토'];
- ok(JSON.stringify(actual)===JSON.stringify(leader),'merged Excel '+nr+' shares all fields from first marker');
+ const source=mergedExample[nr-29];
+ ok(actual[6]===source.causeEstimate&&actual[2]==='누수흔적','merged Excel '+nr+' retains actual cause and type');
 }
 ok(JSON.stringify(mergedState)===mergedOriginal,'merged report does not change original individual locations, photos or sizes');
 // Same group identifier on a different floor must not inherit any leader from page 0.
@@ -564,3 +564,6 @@ ok(read('drawing/index.html').includes('unbounded:true,stylusOnly:true')&&read('
 // v288: marker hold shares shape geometry while retaining marker rendering; native inline space input.
 ok(read('sarch-ink-v233.js').includes('function recognizeStyled(s)')&&read('sarch-ink-v233.js').includes('if(auto||isMarker(draft))')&&read('sarch-ink-v233.js').includes('if(isMarker(s)){ctx.globalAlpha'),'marker hold shape, opacity and straight-line support');
 ok(read('survey/index.html').includes('input.inputMode=\'text\'')&&read('survey/index.html').includes('compositionstart')&&!read('sarch-text-entry-v285.js').includes("document.addEventListener('pointerdown'"),'native pen text field and composition without forced pointer focus');
+
+// v289: one number per group, original data preserved in cross-drawing copy.
+const survey289=read('survey/index.html');ok(survey289.includes('function sm289Logical(ds)')&&survey289.includes('function sm289Clones(')&&survey289.includes('structuredClone(clip.records)')&&survey289.includes('sm289Number(d)'),'logical grouping and deep copy preserve source records');

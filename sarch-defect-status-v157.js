@@ -19,9 +19,7 @@ function estimate(d){
  if(/변형|처짐|변위|침하/.test(s))return "장기하중·지반조건 변화 또는 국부 응력집중 등의 영향 가능성";
  return "경과년수에 따른 재료 노후화 및 환경 영향 가능성";
 }
-/* v187: HWPX/photo numbering continues to follow individual original records.
-   XLSX repeats the FIRST member's report data for visually merged defects,
-   without changing their individual photos, measurements or saved details. */
+/* v289: photo numbering stays separate; each photo row retains its actual component data. */
 function groups(state){
  var pages=Array.isArray(state.pages)?state.pages:[],ds=Array.isArray(state.defects)?state.defects:[],m=new Map(),site=txt(state.project)||"현장";
  var known=pages.map(p=>building(p&&p.name)).filter(Boolean);
@@ -40,14 +38,14 @@ function groups(state){
  });
  var photoNo=0,unshotNo=0;
  all.forEach(d=>{
-  var representative=d.mergeGroupId?(leadByGroup.get(groupKey(d))||d):d;
+  var representative=d;
   var p=pages[Number(d.pageId)]||{},key=building(representative.location)||building(p.name)||building(site)||(known.length===1?known[0]:"현장");
   var page=txt(p.name)||"도면",group=ensure(key),photos=Array.isArray(d.photos)?d.photos:[],cause=estimate(representative);
   if(photos.length){
    // Every original photograph gets its own number/row; content uses group leader.
    photos.forEach((_,i)=>group.push({d:d,reportDefect:representative,page:page,cause:cause,number:++photoNo,photoIndex:i,hasPhoto:true}));
   }else{
-   var local=ordered.filter(x=>Number(x.pageId)===Number(d.pageId)).findIndex(x=>x===d)+1;
+   var localKeys=Array.from(new Set(ordered.filter(x=>Number(x.pageId)===Number(d.pageId)).map(x=>x.mergeGroupId?'g:'+x.mergeGroupId:'d:'+x.id)));var local=localKeys.indexOf(d.mergeGroupId?'g:'+d.mergeGroupId:'d:'+d.id)+1;
    group.push({d:d,reportDefect:representative,page:page,cause:cause,number:"미촬영 "+(local>0?local+"번":++unshotNo+"건"),hasPhoto:false});
   }
  });
