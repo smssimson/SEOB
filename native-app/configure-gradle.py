@@ -5,7 +5,7 @@ s=p.read_text()
 mode=os.environ.get("SARCH_NATIVE_MODE","upgrade")
 assert mode in ("upgrade","migration")
 pkg="com.sarch.fieldwork" if mode=="upgrade" else "com.sarch.fieldwork.next"
-for pattern,replacement in [(r'\bversionCode\s+\d+','versionCode 283'),(r'\bversionName\s+["\'][^"\']+["\']','versionName "1.0.283"'),(r'\bapplicationId\s+["\'][^"\']+["\']','applicationId "'+pkg+'"')]:
+for pattern,replacement in [(r'\bversionCode\s+\d+','versionCode 285'),(r'\bversionName\s+["\'][^"\']+["\']','versionName "1.0.285"'),(r'\bapplicationId\s+["\'][^"\']+["\']','applicationId "'+pkg+'"')]:
     s,n=re.subn(pattern,replacement,s,count=1)
     assert n==1,pattern
 p.write_text(s)

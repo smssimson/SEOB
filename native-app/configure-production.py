@@ -4,7 +4,7 @@ root=pathlib.Path(__file__).resolve().parent
 mode=os.environ.get("SARCH_NATIVE_MODE","upgrade")
 assert mode in ("upgrade","migration")
 version=json.loads((root.parent/"version.json").read_text())["version"]
-assert version==283
+assert version==285
 if mode=="migration":
     for name in ("android/SarchMybox.java","permissions.py","android-smoke.py"):
         path=root/name
