@@ -214,9 +214,9 @@ const measuredFn=new Function('isCrackDefect','function measuredQty(d){'+measure
 ok(Math.abs(measuredFn({manualSpec:'300X300X2EA'})-0.18)<0.000001,'manual dimensions calculate quantity when unambiguous');
 ok(measuredFn({manualSpec:'2EA',width:300,length:300})===null,'EA-only manual input does not accidentally use stale preset dimensions');
 
-ok(read('survey/sw.js').includes('sarch-defect-status-v157.js?v=289')&&rootSWCacheCheck(),'photo-ordered nine-column XLSX cache updated');
+ok(read('survey/sw.js').includes('sarch-defect-status-v157.js?v=290')&&rootSWCacheCheck(),'photo-ordered nine-column XLSX cache updated');
 ok(read('survey/sw.js').includes("sarch-share-inbox-v1")&&read('survey/sw.js').includes("req.formData()"),'independently installed survey app stages received files safely');
-function rootSWCacheCheck(){return read('seob-sw.js').includes('sarch-defect-status-v157.js?v=289')}
+function rootSWCacheCheck(){return read('seob-sw.js').includes('sarch-defect-status-v157.js?v=290')}
 const rootManifest=JSON.parse(read('manifest.webmanifest'));
 ok(rootManifest.share_target?.action==='/SEOB/share-target','installed app accepts Android file shares');
 ok(rootManifest.share_target?.params?.files?.[0]?.accept?.includes('.json'),'JSON extension registered for share target');
@@ -462,7 +462,7 @@ const survey193=read('survey/index.html');
 ok(survey193.includes("for(const id of ['sm79Order','typeSelect','sm192LocationPreset','locationMember','widthPreset','lengthPreset','eaPreset'])")&&survey193.includes('function sm193InstallFields()'),'all seven defect editor dropdowns use button grid');
 ok(survey193.includes("sm193OpenMenu('lengthPreset',true)")&&survey193.includes('trigger.onclick=()=>{if(menu.hidden)sm193OpenMenu(id)'),'both automatic and manual choices use the same grid');
 const capture193=survey193.slice(survey193.indexOf('async function addPhotos(e)'),survey193.indexOf('const originals=sm192Originals.get(d)||[]'));
-ok(capture193.includes('d.photos.push(await compressed(data,1500))')&&!capture193.includes('download(f,f.name)'),'camera capture registers photo without automatic download');
+ok(capture193.includes('images.push(await compressed(data,1500))')&&capture193.includes('d.photos.push(images[i])')&&!capture193.includes('download(f,f.name)'),'camera capture registers photo without automatic download');
 ok(survey193.includes('navigator.share({files:originals})')&&survey193.includes('for(const f of originals)download(f,f.name)'),'explicit user-triggered original save remains available');
 
 const survey194=read('survey/index.html');
@@ -567,3 +567,8 @@ ok(read('survey/index.html').includes('input.inputMode=\'text\'')&&read('survey/
 
 // v289: one number per group, original data preserved in cross-drawing copy.
 const survey289=read('survey/index.html');ok(survey289.includes('function sm289Logical(ds)')&&survey289.includes('function sm289Clones(')&&survey289.includes('structuredClone(clip.records)')&&survey289.includes('sm289Number(d)'),'logical grouping and deep copy preserve source records');
+
+// v290 exact native gallery links: no filename-based deletion, no copied ownership.
+const survey290=read('survey/index.html');
+ok(survey290.includes('function sm290DeleteLinked(')&&survey290.includes('r.owner===owner')&&survey290.includes('window.SARCHNative.deleteGalleryPhoto(token)')&&survey290.includes('!await flushSave()'),'gallery deletion uses exact same-site token only after saving');
+ok(survey290.includes('delete d.galleryRefs;')&&survey290.includes('galleryRef:sm290Ref(capture?token:null,ownerSite)')&&survey290.includes("galleryRef:null"),'clones do not inherit gallery ownership and front photos track captures');
