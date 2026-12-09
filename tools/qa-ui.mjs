@@ -52,23 +52,30 @@ async function check(mod,width,height){
     if(mod==="drawing"){
       const pencil=await page.evaluate(async()=>{
         let saved=null;
-        if(!window.SARCHInk231?.open({title:"QA 펜슬",stylusOnly:true,unbounded:true,onSave:s=>{saved=s;return true}}))return {opened:false};
+        if(!window.SARCHInk231?.open({title:"QA 펜슬",stylusOnly:true,touchNavigation:true,unbounded:true,onSave:s=>{saved=s;return true}}))return {opened:false};
         const root=document.getElementById("sarchInk231"),canvas=root.querySelector("canvas"),r=canvas.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
         const fire=(kind,type,id,dx=0,dy=0)=>canvas.dispatchEvent(new PointerEvent(kind,{pointerType:type,pointerId:id,clientX:x+dx,clientY:y+dy,bubbles:true,cancelable:true,button:0,buttons:kind==="pointerup"?0:1}));
         const stroke=(type,id,dy=0)=>{fire("pointerdown",type,id,0,dy);fire("pointermove",type,id,30,dy+10);fire("pointerup",type,id,50,dy+20)};
         const penButton=root.querySelector('[data-ink="penOnly"]');penButton.click();
         const locked=penButton.getAttribute("aria-pressed")==="true";
         stroke("touch",11);
-        const touchIgnored=root.querySelector('[data-ink="undo"]').disabled;
+        const touchIgnored=root.querySelector('[data-ink="undo"]').disabled&&root.querySelector("[data-zoom]").textContent==="100%";
+        const zoom=()=>parseInt(root.querySelector("[data-zoom]").textContent,10);
+        const pinch=()=>{fire("pointerdown","touch",21,-40);fire("pointerdown","touch",22,40);fire("pointermove","touch",22,100);};
+        pinch();const pinchIn=zoom()>100;fire("pointermove","touch",22,0);const pinchOut=zoom()<100;fire("pointerup","touch",21);fire("pointermove","touch",22,50);fire("pointerup","touch",22);
+        const noInkAfterPinch=root.querySelector('[data-ink="undo"]').disabled;
+        root.querySelector('[data-ink="reset"]').click();
+        root.querySelector('[data-ink="lock"]').click();pinch();const lockRespected=zoom()===100;fire("pointercancel","touch",21);fire("pointerup","touch",22);root.querySelector('[data-ink="lock"]').click();
+        fire("pointerdown","pen",23,0,10);pinch();const penProtected=zoom()===100;fire("pointerup","touch",21);fire("pointerup","touch",22);fire("pointercancel","pen",23);
         fire("pointerdown","pen",12);fire("pointerdown","touch",13,3,3);fire("pointermove","touch",13,25,40);fire("pointermove","pen",12,30,10);fire("pointerup","touch",13);fire("pointerup","pen",12,50,20);
         root.querySelector('[data-ink="erase"]').click();stroke("touch",14);
         root.querySelector('[data-ink="pen"]').click();stroke("mouse",15,60);
         root.querySelector('[data-ink="zoomIn"]').click();const zoomed=root.querySelector("[data-zoom]").textContent!=="100%";
         root.querySelector('[data-ink="save"]').click();
         await new Promise(resolve=>setTimeout(resolve,30));
-        return {locked,touchIgnored,zoomed,penAndMouseOnly:saved?.length===2,closed:!document.getElementById("sarchInk231")};
+        return {locked,touchIgnored,pinchIn,pinchOut,noInkAfterPinch,lockRespected,penProtected,zoomed,penAndMouseOnly:saved?.length===2,closed:!document.getElementById("sarchInk231")};
       });
-      report(id,"free drawing ignores palm and touch while accepting pen and desktop mouse",Object.values(pencil).every(Boolean),JSON.stringify(pencil));
+      report(id,"free drawing pinch zoom, no touch ink, lock and pen/mouse protection",Object.values(pencil).every(Boolean),JSON.stringify(pencil));
       const markerHold=await page.evaluate(async()=>{
         let saved=null;window.SARCHInk231.open({title:"QA 형광펜",stylusOnly:true,unbounded:true,onSave:s=>{saved=s;return true}});
         const root=document.getElementById("sarchInk231"),c=root.querySelector("canvas"),r=c.getBoundingClientRect(),x=r.left+r.width/2-60,y=r.top+r.height/2-60;
@@ -1063,7 +1070,7 @@ async function checkThemes(width,height){
  await page.locator("#sarchGlobalTheme").waitFor({state:"attached"});
  const chooser=await page.locator("#sarchWorkChooser").isVisible();
  report("home-"+width,"PWA install and Android APK download are separate controls",await page.locator("#sarchInstallShare155").count()===1&&await page.locator("#sarchDownloadApk").getAttribute("href")==="https://github.com/smssimson/SEOB/releases/download/sarch-v229-android-test/SARCH-v229.apk"&&await page.locator("#sarchInstallShare155 + #sarchDownloadApk").count()===1);
- report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v290");
+ report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v291");
  report("home-"+width,"startup chooser visible without splash",chooser&&await page.locator("#sarchSplash141").count()===0);
  await page.locator("#sarchGoReport").click();
  await page.locator("#rpMyboxFacility").waitFor({state:"visible"});
@@ -1181,7 +1188,7 @@ async function checkNativeHome(width,height,path){
   await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
   const visible=await nav.locator("a").evaluateAll(els=>els.length===3&&els.every(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>=40&&r.left>=0&&r.right<=innerWidth&&s.visibility==="visible"}));
   report(id,"APK and PWA install controls excluded from native bundle",await page.locator("#sarchInstallShare155,#sarchDownloadApk").count()===0);
-  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v290");
+  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v291");
   await nav.getByText("현장업무",{exact:true}).tap();
   await page.locator("#sarchFieldView").waitFor({state:"visible"});
   report(id,"field four modules on same native entry",new URL(page.url()).pathname===path&&await page.locator("#sarchFieldView .module").count()===4);
@@ -1221,7 +1228,7 @@ async function checkNativeHome(width,height,path){
   await nav.getByText("업무 선택",{exact:true}).tap();
   await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
   await page.locator("#sarchManualUpdate").tap();
-  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===290));
+  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===291));
   report(id,"native update only, status node preserved",await page.evaluate(()=>!!document.getElementById("sarchUpdateStatus")&&!document.getElementById("sarch-home-update-v282")&&window.SARCHNativeBundle===true));
   await page.screenshot({path:folder+"/"+id+".png"});
  }catch(e){report(id,"native home smoke",false,String(e).slice(0,400))}finally{await context.close()}

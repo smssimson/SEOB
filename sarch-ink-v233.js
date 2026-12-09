@@ -113,7 +113,7 @@ function open(options){
  const el=document.createElement("div");el.id="sarchInk231";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",opt.title||"드로잉");
  const colors=["#26394a","#b83224","#267d78","#a8d9ef","#2563eb","#e8a008"];
  el.innerHTML='<div class="inkbar"><div class="inkgroup"><button type="button" class="inkclose" data-ink="close" title="닫기" aria-label="닫기">×</button><span class="inklabel">'+(opt.title||"드로잉")+'</span></div><div class="inktools">'+button("text","텍스트 입력 / 기기 필기 키보드",svg("text"))+button("pen","펜",svg("pen"))+button("marker","형광펜 · 다시 누르면 투명도 설정",svg("marker"))+button("erase","지우개 · 다시 누르면 방식 및 크기 설정",svg("erase"))+button("lasso","올가미 선택",svg("lasso"))+sep+colors.map(c=>'<button type="button" class="inkcolor" data-color="'+c+'" style="--ink-color:'+c+'" title="색상 '+c+'" aria-label="색상 '+c+'" aria-pressed="false"></button>').join("")+'<input type="color" aria-label="사용자 지정 색상" value="#26394a" data-colorpicker>'+sep+'<span class="inklabel">굵기</span><input type="range" data-width min="1" max="36" value="3" aria-label="펜 굵기">'+sep+button("undo","실행 취소",svg("undo"))+button("redo","다시 실행",svg("redo"))+sep+button("line","직선",svg("line"))+button("rect","사각형",svg("rect"))+button("ellipse","타원",svg("ellipse"))+button("arrow","화살표",svg("arrow"))+button("auto","도형 자동 보정",svg("shape"))+button("align","선 정렬 / 선택한 선 수평·수직 보정",svg("align"))+button("guide","필기 가이드",svg("guide"))+button("hand","화면 이동",svg("hand"))+button("penOnly",opt.stylusOnly?"펜슬 전용 · 손 터치 차단":"S펜 전용",svg("pen"))+(opt.stylusOnly?button("zoomIn","확대","<span>＋</span>")+button("zoomOut","축소","<span>−</span>"):"")+button("lock","확대/이동 잠금",svg("lock"))+button("paper","종이 색상 전환",svg("paper"))+button("reset","화면 맞춤",svg("reset"))+button("clear","작성 획 전체 삭제",svg("trash"))+'</div><button type="button" class="inkapply" data-ink="save">✓ 저장</button></div><div class="inkstage"><canvas aria-label="드로잉 작업 영역"></canvas><div class="inkmessage" role="status" aria-live="polite"></div><div class="inktextpanel" hidden><div class="inktextinner"><strong>텍스트 입력</strong><span class="inklabel">삼성 키보드의 필기 입력도 사용할 수 있습니다.</span><textarea aria-label="메모 내용" placeholder="메모를 입력하세요."></textarea><div class="inktextactions"><button type="button" data-textcancel>취소</button><button type="button" class="inkapply" data-textok>적용</button></div></div></div></div><div class="inkbar inkbottom"><div class="inktools">'+button("check","체크 목록",svg("check"))+button("bullet","글머리 기호",svg("list"))+button("number","번호 목록",svg("number"))+sep+button("bold","굵게","<b>B</b>")+button("italic","기울임","<i>I</i>")+button("underline","밑줄","<u>U</u>")+button("strike","취소선","<s>T</s>")+sep+'<select data-fontsize aria-label="글자 크기">'+[12,16,18,22,28,36,48,64].map(n=>'<option value="'+n+'"'+(n===22?' selected':'')+'>'+n+'</option>').join("")+'</select>'+button("left","왼쪽 정렬",svg("left"))+button("center","가운데 정렬",svg("center"))+button("right","오른쪽 정렬",svg("right"))+button("indent","들여쓰기",svg("indent"))+sep+'<div class="inkselection" hidden>'+button("edittext","선택한 텍스트 수정",svg("text"))+button("copy","선택 복사",svg("copy"))+button("paste","붙여넣기",'<span>＋</span>')+button("delete","선택 삭제",svg("trash"))+'</div></div><span class="inklabel" data-zoom>100%</span></div>';
- if(opt.stylusOnly){const b=el.querySelector('[data-ink="penOnly"]');b.setAttribute("aria-pressed","true");b.setAttribute("aria-disabled","true");b.setAttribute("aria-label","펜슬 전용 고정");b.title="펜슬 전용 · 작업 영역 손 터치 차단";}
+ if(opt.stylusOnly){const b=el.querySelector('[data-ink="penOnly"]');b.setAttribute("aria-pressed","true");b.setAttribute("aria-disabled","true");b.setAttribute("aria-label","펜슬 전용 고정");b.title=opt.touchNavigation?"펜 전용 그리기 · 두 손가락 확대/축소":"펜슬 전용 · 작업 영역 손 터치 차단";}
  const settings=document.createElement("div");settings.className="inksettings";settings.hidden=true;
  settings.innerHTML='<section data-settings="erase"><div class="inksettings-title">지우개 설정<button type="button" data-settingsclose aria-label="닫기">×</button></div><div class="inksettings-row"><button type="button" data-erase-mode="stroke" aria-pressed="true">선 삭제</button><button type="button" data-erase-mode="partial" aria-pressed="false">부분 삭제</button></div><label>지우개 크기 <output data-erase-value>28</output> px</label><input type="range" min="6" max="100" step="2" value="28" data-erase-size aria-label="지우개 크기"><div class="inkpreview"><span data-erase-preview></span></div></section><section data-settings="marker" hidden><div class="inksettings-title">형광펜 설정<button type="button" data-settingsclose aria-label="닫기">×</button></div><label>투명도 <output data-marker-value>66</output>%</label><input type="range" min="0" max="95" value="66" step="1" data-marker-alpha aria-label="형광펜 투명도"><div class="inkmarkerpreview"><span data-marker-preview></span>형광펜 미리보기</div></section>';
  el.append(settings);
@@ -194,8 +194,31 @@ function open(options){
   drag.last=p;eraserPoint=p;
  }
  function cancelDraft(){clearHold();draft=null;drag=null}
+ // v291: CAD stylus-only ink permits a separate two-finger viewport gesture.
+ // Single touches never enter drawing, erasing, selection or undo history.
+ function cadTouchFrame(){
+  if(touch.size!==2)return null;
+  const [a,b]=[...touch.values()];return {d:dist(a,b),c:{x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
+ }
+ function cadTouch(e,phase){
+  e.preventDefault();
+  if(!opt.touchNavigation)return;
+  if(phase==="up"){touch.delete(e.pointerId);gesture=cadTouchFrame();return}
+  if(activePen!==null||drag||draft||!textpanel.hidden)return;
+  if(phase==="down"){
+   settings.hidden=true;try{canvas.setPointerCapture(e.pointerId)}catch(_){}
+   touch.set(e.pointerId,local(e));gesture=cadTouchFrame();return;
+  }
+  if(!touch.has(e.pointerId))return;
+  touch.set(e.pointerId,local(e));
+  const next=cadTouchFrame(),prev=gesture;gesture=next;
+  if(!locked&&next&&prev&&prev.d>5&&next.d>5){
+   pan.x+=next.c.x-prev.c.x;pan.y+=next.c.y-prev.c.y;
+   zoomAt(next.d/prev.d,next.c);
+  }
+ }
  function onDown(e){
-  if(opt.stylusOnly&&e.pointerType==="touch"){e.preventDefault();return}
+  if(opt.stylusOnly&&e.pointerType==="touch"){cadTouch(e,"down");return}
   if(!textpanel.hidden||e.button>0)return;
   if(e.pointerType==='touch'&&activePen!==null)return;
   if(e.pointerType==='pen'){if(activePen!==null&&activePen!==e.pointerId)return;if(touch.size){if(draft)cancelDraft();drag=null;gesture=null;touch.clear();}activePen=e.pointerId;}
@@ -210,7 +233,7 @@ function open(options){
   draft={tool,color,width,points:[p],id:e.pointerId,...(tool==="marker"?{opacity:markerOpacity}:{})};drag={id:e.pointerId,type:"draw"};draw();
  }
  function onMove(e){
-  if(opt.stylusOnly&&e.pointerType==="touch"){e.preventDefault();return}
+  if(opt.stylusOnly&&e.pointerType==="touch"){cadTouch(e,"move");return}
   if(e.pointerType==='touch'&&activePen!==null)return;
   const l=local(e);
   if(e.pointerType==="touch"&&touch.has(e.pointerId)){touch.set(e.pointerId,l);if(touch.size>=2){if(!locked){const [a,b]=[...touch.values()],d=dist(a,b),c={x:(a.x+b.x)/2,y:(a.y+b.y)/2};if(gesture&&gesture.d>2){pan.x+=c.x-gesture.c.x;pan.y+=c.y-gesture.c.y;zoomAt(d/gesture.d,c)}gesture={d,c}}return}}
@@ -223,7 +246,7 @@ function open(options){
   if(["pen","marker"].includes(draft.tool))arm(p);draw();
  }
  function onUp(e){
-  if(opt.stylusOnly&&e.pointerType==="touch"){e.preventDefault();return}
+  if(opt.stylusOnly&&e.pointerType==="touch"){cadTouch(e,"up");return}
   if(e.pointerType==='touch'&&activePen!==null)return;
   if(e.pointerType==='pen'&&activePen===e.pointerId)activePen=null;
   if(e.pointerType==="touch"){touch.delete(e.pointerId);if(gesture){if(touch.size<2)gesture=null;return}}
@@ -244,7 +267,7 @@ function open(options){
   if(["text","pen","marker","erase","lasso","line","rect","ellipse","arrow","hand"].includes(k)){tool=k;eraserPoint=null;if(k!=="lasso")selected.clear()}
   else if(k==="undo")restore(undo,redo);else if(k==="redo")restore(redo,undo);
   else if(k==="auto"){auto=!auto;note(auto?"도형 자동 보정 ON":"도형 자동 보정 OFF")}
-  else if(k==="guide")guide=!guide;else if(k==="lock")locked=!locked;else if(k==="penOnly"){if(opt.stylusOnly)note("펜슬 전용 · 손 터치 차단");else penOnly=!penOnly;}else if(k==="zoomIn"||k==="zoomOut"){zoomAt(k==="zoomIn"?1.2:1/1.2,{x:cw/2,y:ch/2})}else if(k==="paper"){dark=!dark;if(bg)note("기존 도면 배경은 그대로 유지됩니다.")}
+  else if(k==="guide")guide=!guide;else if(k==="lock")locked=!locked;else if(k==="penOnly"){if(opt.stylusOnly)note(opt.touchNavigation?"펜 전용 그리기 · 두 손가락 확대/축소":"펜슬 전용 · 손 터치 차단");else penOnly=!penOnly;}else if(k==="zoomIn"||k==="zoomOut"){zoomAt(k==="zoomIn"?1.2:1/1.2,{x:cw/2,y:ch/2})}else if(k==="paper"){dark=!dark;if(bg)note("기존 도면 배경은 그대로 유지됩니다.")}
   else if(k==="reset"){zoom=1;pan={x:0,y:0}}
   else if(k==="clear"){if(strokes.length&&confirm("현재 드로잉의 작성 획만 모두 지울까요?")){checkpoint();strokes=[];selected.clear()}}
   else if(k==="align"){let ids=selected.size?[...selected]:strokes.length?[strokes.length-1]:[];if(ids.length){checkpoint();ids.forEach(i=>{let s=strokes[i],p=points(s);if(s.tool==="text"){s.format={...s.format,align:"left"};return}if(p.length<2)return;let a=p[0],b={...p.at(-1)};if(Math.abs(b.x-a.x)>=Math.abs(b.y-a.y))b.y=a.y;else b.x=a.x;strokes[i]={...s,tool:"line",points:[a,b]}})}}
@@ -262,7 +285,7 @@ function open(options){
  el.querySelector("[data-width]").addEventListener("input",e=>width=Number(e.target.value));el.querySelector("[data-width]").addEventListener("change",()=>{styleSelected();draw()});
  el.querySelector("[data-fontsize]").addEventListener("change",e=>{format.size=Number(e.target.value);const ids=[...selected].filter(i=>strokes[i]?.tool==="text");if(ids.length){checkpoint();ids.forEach(i=>strokes[i].format=clone(format))}draw()});
  el.querySelector("[data-textok]").onclick=applyText;el.querySelector("[data-textcancel]").onclick=closeText;
- canvas.addEventListener("pointerdown",onDown);canvas.addEventListener("pointermove",onMove);canvas.addEventListener("pointerup",onUp);canvas.addEventListener("pointercancel",onUp);canvas.addEventListener("pointerleave",()=>{if(!drag){eraserPoint=null;draw()}});canvas.addEventListener("wheel",e=>{e.preventDefault();zoomAt(e.deltaY<0?1.12:.89,local(e))},{passive:false});document.addEventListener("keydown",keys,true);
+ canvas.addEventListener("pointerdown",onDown);canvas.addEventListener("pointermove",onMove);canvas.addEventListener("pointerup",onUp);canvas.addEventListener("pointercancel",onUp);canvas.addEventListener("lostpointercapture",e=>{if(opt.stylusOnly&&opt.touchNavigation&&e.pointerType==="touch")cadTouch(e,"up")});canvas.addEventListener("pointerleave",()=>{if(!drag){eraserPoint=null;draw()}});canvas.addEventListener("wheel",e=>{e.preventDefault();zoomAt(e.deltaY<0?1.12:.89,local(e))},{passive:false});document.addEventListener("keydown",keys,true);
  if(opt.background){const img=new Image();img.onload=()=>{if(!closed){bg=img;draw()}};img.src=opt.background}
  window.addEventListener("resize",size);if(window.ResizeObserver){ro=new ResizeObserver(size);ro.observe(stage)}
  active={close};size();return true;
