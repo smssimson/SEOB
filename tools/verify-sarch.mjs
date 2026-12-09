@@ -451,7 +451,7 @@ ok(read('survey/index.html').includes('d.countEAExplicit=true'),'one EA explicit
 ok(report.includes('row(i+4,[it.number,areaLabel(d,it.page),member(d),types(d),size.width,size.length,size.count,cause,remedy(d)]'),'exported nine-column rows separate dimensions');
 const survey192=read('survey/index.html');
 ok(survey192.includes('id="sm192GroupBar" hidden')&&survey192.includes('function sm192BindHold(')&&survey192.includes('sm192StartSelect(d)'),'contextual multi-selection from long press on defect list');
-ok(survey192.includes("const first=choices[0]")&&survey192.includes('for(const d of targets){delete d.mergeGroupId'),'merge chooses first numbered record and releases selected records only');
+ok(survey192.includes("const first=choices.find(d=>d.id===sm298FirstId)||choices[0]")&&survey192.includes('for(const d of targets){delete d.mergeGroupId'),'merge chooses first long-pressed record and releases selected records only');
 ok(survey192.includes('function sm83LegendPos(){return {x:.025,y:.025}}')&&survey192.includes("g.fillStyle='#fff';g.fillRect(bx,by,w,h);g.strokeStyle='#000'"),'legend anchored to normalized drawing position with opaque white box and border');
 ok(survey192.includes('id="sm192LocationPreset"')&&survey192.includes("'계단실','기계실','전기실','창고','복도','공실','화장실','주차장','로비','옥상'"),'ten common building location choices and custom entry');
 ok(survey192.includes('function sm192OpenLength()')&&survey192.includes("menu.scrollIntoView({block:'nearest',behavior:'smooth'})"),'width selection opens length options and scrolls');
