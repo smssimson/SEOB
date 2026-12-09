@@ -560,3 +560,7 @@ ok(drawing286.includes('svg.getScreenCTM()')&&drawing286.includes('unbounded:tru
 
 // v287: strict touch exclusion is local to CAD free drawing; shared field sketch remains configurable.
 ok(read('drawing/index.html').includes('unbounded:true,stylusOnly:true')&&read('sarch-ink-v233.js').split('if(opt.stylusOnly&&e.pointerType==="touch")').length===4,'CAD free drawing blocks touch down, move and up without blocking pen or mouse');
+
+// v288: marker hold shares shape geometry while retaining marker rendering; native inline space input.
+ok(read('sarch-ink-v233.js').includes('function recognizeStyled(s)')&&read('sarch-ink-v233.js').includes('if(auto||isMarker(draft))')&&read('sarch-ink-v233.js').includes('if(isMarker(s)){ctx.globalAlpha'),'marker hold shape, opacity and straight-line support');
+ok(read('survey/index.html').includes('input.inputMode=\'text\'')&&read('survey/index.html').includes('compositionstart')&&!read('sarch-text-entry-v285.js').includes("document.addEventListener('pointerdown'"),'native pen text field and composition without forced pointer focus');

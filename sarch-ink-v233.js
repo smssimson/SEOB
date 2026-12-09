@@ -6,6 +6,7 @@ const icons={text:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 
 const svg=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[k]+'</svg>';
 const button=(id,title,body)=>'<button type="button" data-ink="'+id+'" title="'+title+'" aria-label="'+title+'" aria-pressed="false">'+body+'</button>';
 const sep='<span class="inksep"></span>';
+const isMarker=s=>s.tool==='marker'||s.markerStyle===true;
 function points(s){return Array.isArray(s.points)?s.points:[]}
 function bounds(s){const ps=points(s);if(!ps.length)return null;let x=Math.min(...ps.map(p=>p.x)),y=Math.min(...ps.map(p=>p.y)),r=Math.max(...ps.map(p=>p.x)),b=Math.max(...ps.map(p=>p.y));if(s.tool==="text"){const f=s.format||{},n=Number(f.size)||22,ls=String(s.text||"").split("\n"),w=Math.max(...ls.map(l=>l.length),1)*n*.75+(f.indent||0)*n,h=ls.length*n*1.35;r=x+w;b=y+h;if(f.align==="center"){x-=w/2;r-=w/2}else if(f.align==="right"){x-=w;r-=w}}return {x,y,r,b}}
 function strokeColor(s,dark){let c=s.color||"#26394a";return dark&&["#26394a","#000000","#111111","#334155","#222222"].includes(c.toLowerCase())?"#f2f2f2":c}
@@ -21,7 +22,7 @@ function paint(ctx,s,dark=false){
   ctx.restore();return;
  }
  if(s.tool==="erase"){ctx.strokeStyle=dark?"#101010":"#ffffff";ctx.fillStyle=ctx.strokeStyle}
- if(s.tool==="marker"){ctx.globalAlpha=clamp(Number(s.opacity??.34),.05,1);ctx.lineWidth=Math.max(w,12)}
+ if(isMarker(s)){ctx.globalAlpha=clamp(Number(s.opacity??.34),.05,1);ctx.lineWidth=Math.max(w,12)}
  ctx.beginPath();
  if(s.tool==="rect"){ctx.rect(a.x,a.y,b.x-a.x,b.y-a.y)}
  else if(s.tool==="ellipse"){ctx.ellipse((a.x+b.x)/2,(a.y+b.y)/2,Math.max(.5,Math.abs(b.x-a.x)/2),Math.max(.5,Math.abs(b.y-a.y)/2),0,0,Math.PI*2)}
@@ -31,7 +32,7 @@ function paint(ctx,s,dark=false){
 }
 function segmentDistance(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);return dist(p,{x:a.x+t*dx,y:a.y+t*dy})}
 function geometry(s){const ps=points(s),a=ps[0],b=ps.at(-1);if(!a)return[];if(s.tool==="rect")return [a,{x:b.x,y:a.y},b,{x:a.x,y:b.y},a];if(s.tool==="ellipse"){return Array.from({length:49},(_,i)=>{let t=i*Math.PI/24;return{x:(a.x+b.x)/2+(b.x-a.x)/2*Math.cos(t),y:(a.y+b.y)/2+(b.y-a.y)/2*Math.sin(t)}})}if(s.tool==="line"||s.straight)return[a,b];if(s.tool==="arrow"){let ang=Math.atan2(b.y-a.y,b.x-a.x),len=Math.max(12,(s.width||3)*4);return[a,b,{x:b.x-len*Math.cos(ang-.5),y:b.y-len*Math.sin(ang-.5)},b,{x:b.x-len*Math.cos(ang+.5),y:b.y-len*Math.sin(ang+.5)}]}return s.closed||s.tool==="triangle"?[...ps,ps[0]]:ps}
-function hit(s,p,r){if(s.tool==="text"){let b=bounds(s);return b&&p.x>=b.x-r&&p.x<=b.r+r&&p.y>=b.y-r&&p.y<=b.b+r}const a=geometry(s);return a.some((q,i)=>i?segmentDistance(p,a[i-1],q)<=r+(s.width||3)/2:dist(p,q)<=r)}
+function hit(s,p,r){if(s.tool==="text"){let b=bounds(s);return b&&p.x>=b.x-r&&p.x<=b.r+r&&p.y>=b.y-r&&p.y<=b.b+r}const a=geometry(s);return a.some((q,i)=>i?segmentDistance(p,a[i-1],q)<=r+(isMarker(s)?Math.max(s.width||3,12):s.width||3)/2:dist(p,q)<=r)}
 function inside(p,poly){let yes=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){let a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)yes=!yes}return yes}
 // Simplify a closed outline without losing the closing corner when the pen starts mid-edge.
 function simplifyInk(ps,tol){
@@ -81,10 +82,11 @@ function recognize(s){
 }
 // Cut the exact portions of vector segments intersecting a circular eraser.
 // Preserve the surviving geometry, color, width and marker opacity.
+function recognizeStyled(s){const result=recognize(s);return isMarker(s)&&result.tool!==s.tool?{...result,markerStyle:true}:result}
 function cutStroke(s,p,r){
  if(s.tool==="text")return hit(s,p,r)?[]:[s];
  const ps=geometry(s);if(!ps.length)return[s];
- const radius=r+(s.tool==="marker"?Math.max(s.width||3,12):s.width||3)/2;
+ const radius=r+(isMarker(s)?Math.max(s.width||3,12):s.width||3)/2;
  if(ps.length===1)return dist(ps[0],p)<=radius?[]:[s];
  let runs=[],run=[],changed=false;
  const same=(a,b)=>dist(a,b)<1e-5;
@@ -101,7 +103,7 @@ function cutStroke(s,p,r){
  }
  flush();if(!changed)return[s];
  if(runs.length>1&&same(runs[0][0],runs.at(-1).at(-1))){const last=runs.pop();runs[0]=last.concat(runs[0].slice(1))}
- return runs.map(ps=>({...s,tool:s.tool==="marker"?"marker":s.tool==="erase"?"erase":"pen",straight:false,closed:false,points:ps}));
+ return runs.map(ps=>({...s,tool:isMarker(s)?"marker":s.tool==="erase"?"erase":"pen",straight:false,closed:false,points:ps}));
 }
 let active=null;
 function open(options){
@@ -168,14 +170,14 @@ function open(options){
   return result.point;
  }
  function arm(p){
-  if(draft?.tool!=="pen"||draft.straight||draft.holdShape||points(draft).length<2)return;
+  if(!draft||!["pen","marker"].includes(draft.tool)||draft.straight||draft.holdShape||points(draft).length<2)return;
   // Digitizers send tiny stationary pointer movements continuously. Only
   // intentional movement beyond 3 CSS pixels restarts the 650 ms timer.
   if(hold&&holdAnchor&&dist(p,holdAnchor)*scale<=3)return;
   clearHold();holdAnchor={...p};const target=draft;
   hold=setTimeout(()=>{hold=0;holdAnchor=null;if(draft!==target||!drag||draft.straight)return;
    const a=draft.points[0],b=draft.points.at(-1);
-   if(auto){const recognized=recognize(draft);if(["triangle","rect","ellipse"].includes(recognized.tool)){Object.assign(draft,recognized,{holdShape:true});draw();return}}
+   if(auto||isMarker(draft)){const recognized=recognizeStyled(draft);if(["triangle","rect","ellipse"].includes(recognized.tool)){Object.assign(draft,recognized,{holdShape:true});draw();return}}
    if(dist(a,b)*scale<8)return;draft.straight=true;draft.points=[a,snapDraft(b)];draw();
   },650);
  }
@@ -218,7 +220,7 @@ function open(options){
   if(drag.type==="move"){let dx=p.x-drag.start.x,dy=p.y-drag.start.y;if(!drag.changed&&Math.hypot(dx,dy)>1){checkpoint();drag.changed=true}if(drag.changed)strokes=drag.base.map((s,i)=>selected.has(i)?{...s,points:points(s).map(q=>({x:q.x+dx,y:q.y+dy}))}:s);draw();return}
   if(!draft||draft.holdShape)return;const samples=e.getCoalescedEvents?.()||[],events=samples.length?samples:[e];
   for(const v of events){let q=pos(v);if(draft.tool==="line"||draft.straight)draft.points=[draft.points[0],snapDraft(q)];else if(["rect","ellipse","arrow"].includes(draft.tool))draft.points=[draft.points[0],q];else if(dist(q,draft.points.at(-1))>.6/scale)draft.points.push(q)}
-  if(draft.tool==="pen")arm(p);draw();
+  if(["pen","marker"].includes(draft.tool))arm(p);draw();
  }
  function onUp(e){
   if(opt.stylusOnly&&e.pointerType==="touch"){e.preventDefault();return}
@@ -228,7 +230,7 @@ function open(options){
   if(!drag||drag.id!==e.pointerId)return;clearHold();
   if(draft){if(e.type!=="pointercancel"&&(draft.tool==="line"||draft.straight)&&!draft.holdShape)draft.points=[draft.points[0],snapDraft(pos(e))];let s=draft;delete s.id;delete s.holdShape;if(e.type!=="pointercancel"){
     if(s.tool==="lasso"){let poly=points(s);selected.clear();if(poly.length>2){strokes.forEach((v,i)=>{const b=bounds(v);if(b&&(geometry(v).some(p=>inside(p,poly))||inside({x:(b.x+b.r)/2,y:(b.y+b.b)/2},poly)))selected.add(i)})}else{for(let i=strokes.length-1;i>=0;i--)if(hit(strokes[i],poly[0],12/scale)){selected.add(i);break}}if(selected.size)note(selected.size+"개 선택 · 드래그하여 이동")}
-    else{checkpoint();strokes.push(auto&&s.tool==="pen"?recognize(s):s)}
+    else{checkpoint();strokes.push(auto&&["pen","marker"].includes(s.tool)?recognizeStyled(s):s)}
   }}draft=null;drag=null;eraserPoint=null;draw();
  }
  function modifyFormat(k){if(["bold","italic","underline","strike"].includes(k))format[k]=!format[k];else if(["check","bullet","number"].includes(k))format.list=format.list===k?"":k;else if(["left","center","right"].includes(k))format.align=k;else if(k==="indent")format.indent=(format.indent+1)%4;const ids=[...selected].filter(i=>strokes[i]?.tool==="text");if(ids.length){checkpoint();ids.forEach(i=>strokes[i].format=clone(format))}draw()}
@@ -266,5 +268,5 @@ function open(options){
  active={close};size();return true;
 }
 function image(strokes,w=1600,h=1100){const c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");g.fillStyle="white";g.fillRect(0,0,w,h);for(const s of strokes)paint(g,s,false);return c.toDataURL("image/png")}
-window.SARCHInk231={open,image,geometry,recognize,paint,lines,cutStroke,axisDetent};
+window.SARCHInk231={open,image,geometry,recognize,recognizeStyled,paint,lines,cutStroke,axisDetent};
 })();
