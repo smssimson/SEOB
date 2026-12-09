@@ -312,6 +312,27 @@ async function check(mod,width,height){
       });
       report(id,"front photos follow drawing without duplicate visible site or drawing fields",
         Object.values(photoUnderMap).every(Boolean),JSON.stringify(photoUnderMap));
+      const frontCapture=await page.evaluate(async()=>{
+        const original=state,originalSite=siteId,originalPersist=persist,originalAlert=window.alert;
+        const alerts=[];let saves=0;
+        try{
+          persist=()=>{saves++};window.alert=m=>alerts.push(String(m));
+          const c=document.createElement('canvas');c.width=10;c.height=10;
+          const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
+          function choose(input){const dt=new DataTransfer();dt.items.add(new File([blob],'qa.png',{type:'image/png'}));input.files=dt.files;input.dispatchEvent(new Event('change'));}
+          state=structuredClone(original);state.albumPhotos={inside:[],outside:[]};renderFrontPhotoWorkspace();
+          const same=document.querySelector('#frontInside input[type=file]');
+          state=structuredClone(state);state.albumPhotos.inside[0]={label:'지상2층 복도 전경',floor:'지상2층',space:'복도',image:''};
+          choose(same);
+          for(let i=0;i<100&&!state.albumPhotos.inside[0].image&&!alerts.length;i++)await new Promise(r=>setTimeout(r,30));
+          const sameSite=!!state.albumPhotos.inside[0].image&&state.albumPhotos.inside[0].label==='지상2층 복도 전경'&&saves===1&&alerts.length===0;
+          const other=document.querySelectorAll('#frontInside input[type=file]')[2];
+          siteId=originalSite+'-qa-other';state=structuredClone(state);state.albumPhotos={inside:[],outside:[]};choose(other);
+          for(let i=0;i<100&&!alerts.length;i++)await new Promise(r=>setTimeout(r,30));
+          return {sameSite,otherSiteBlocked:state.albumPhotos.inside.length===0&&saves===1&&alerts.length===1};
+        }finally{state=original;siteId=originalSite;persist=originalPersist;window.alert=originalAlert;renderFrontPhotoWorkspace()}
+      });
+      report(id,"front camera survives same-site state replacement and blocks cross-site registration",frontCapture.sameSite&&frontCapture.otherSiteBlocked,JSON.stringify(frontCapture));
       const internalPhotos=await page.evaluate(async()=>{
         const previous=structuredClone(state.albumPhotos||{outside:[],inside:[]});
         const originalDownload=window.download,originalAlert=window.alert;
