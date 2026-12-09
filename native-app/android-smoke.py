@@ -64,11 +64,20 @@ wait(home)
 deadline=time.monotonic()+55
 while time.monotonic()<deadline:
     try:
-        if "HOME_READY" in adb("logcat","-d","-t","500","-s","SARCH:I"):break
+        if "HOME_READY" in adb("logcat","-d","-s","SARCH:I","*:S"):break
     except subprocess.TimeoutExpired:
         pass
     time.sleep(1)
-else:raise AssertionError("Native startup overlay did not clear")
+else:
+    # Keep the real readiness gate. Capture diagnostics without assuming DOM readiness
+    # proves that the native overlay was dismissed.
+    print("SARCH native logs:",adb("logcat","-d","-s","SARCH:V","*:S"),flush=True)
+    try:
+        adb("shell","uiautomator","dump","/sdcard/sarch-startup-qa.xml")
+        print("Native UI:",adb("shell","cat","/sdcard/sarch-startup-qa.xml")[:12000],flush=True)
+    except Exception as e:
+        print("Native UI diagnostic unavailable:",type(e).__name__,flush=True)
+    raise AssertionError("Native startup overlay did not clear")
 print("Android home rendered with native bridge",flush=True)
 wait("window.Capacitor.isPluginAvailable('SarchGallery')")
 navigate("window.Capacitor.Plugins.SarchGallery.hasPhoto({token:'00000000-0000-0000-0000-000000000000'}).then(x=>window.__galleryHas=x.linked)")
