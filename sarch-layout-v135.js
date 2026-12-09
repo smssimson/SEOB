@@ -84,7 +84,7 @@ function restructureFloor(floor,site,header){
  extra.className='sarch-floor-extras-v135';
  function move(el,parent){if(el&&el!==floor)parent.appendChild(el)}
  [prev,selectLabel,order,rotate,next,count].forEach(el=>move(el,left));
- [nameLabel,del,upload,add].forEach(el=>move(el,right));
+ [nameLabel,del,get('#sm294CopyPage'),upload,add].forEach(el=>move(el,right));
  for(const child of Array.from(floor.childNodes))extra.appendChild(child);
  // Keep unmatched original controls accessible instead of hiding them forever.
  // The original nodes (and their event handlers) are retained without cloning.
