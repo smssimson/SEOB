@@ -214,9 +214,9 @@ const measuredFn=new Function('isCrackDefect','function measuredQty(d){'+measure
 ok(Math.abs(measuredFn({manualSpec:'300X300X2EA'})-0.18)<0.000001,'manual dimensions calculate quantity when unambiguous');
 ok(measuredFn({manualSpec:'2EA',width:300,length:300})===null,'EA-only manual input does not accidentally use stale preset dimensions');
 
-ok(read('survey/sw.js').includes('sarch-defect-status-v157.js?v=295')&&rootSWCacheCheck(),'photo-ordered nine-column XLSX cache updated');
+ok(read('survey/sw.js').includes('sarch-defect-status-v157.js?v=296')&&rootSWCacheCheck(),'photo-ordered nine-column XLSX cache updated');
 ok(read('survey/sw.js').includes("sarch-share-inbox-v1")&&read('survey/sw.js').includes("req.formData()"),'independently installed survey app stages received files safely');
-function rootSWCacheCheck(){return read('seob-sw.js').includes('sarch-defect-status-v157.js?v=295')}
+function rootSWCacheCheck(){return read('seob-sw.js').includes('sarch-defect-status-v157.js?v=296')}
 const rootManifest=JSON.parse(read('manifest.webmanifest'));
 ok(rootManifest.share_target?.action==='/SEOB/share-target','installed app accepts Android file shares');
 ok(rootManifest.share_target?.params?.files?.[0]?.accept?.includes('.json'),'JSON extension registered for share target');
@@ -573,14 +573,14 @@ const survey290=read('survey/index.html');
 ok(survey290.includes('function sm290DeleteLinked(')&&survey290.includes('r.owner===owner')&&survey290.includes('window.SARCHNative.deleteGalleryPhoto(token)')&&survey290.includes('!await flushSave()'),'gallery deletion uses exact same-site token only after saving');
 ok(survey290.includes('delete d.galleryRefs;')&&survey290.includes('galleryRef:sm290Ref(capture?token:null,ownerSite)')&&survey290.includes("galleryRef:null"),'clones do not inherit gallery ownership and front photos track captures');
 
-// v295: only CAD opt-in allows touch navigation while keeping stylus-only editing.
+// v296: only CAD opt-in allows touch navigation while keeping stylus-only editing.
 ok(read('drawing/index.html').includes('stylusOnly:true,touchNavigation:true')&&read('sarch-ink-v233.js').includes('if(!opt.touchNavigation)return;')&&read('sarch-ink-v233.js').includes('if(activePen!==null||drag||draft||!textpanel.hidden)return;')&&read('sarch-ink-v233.js').includes('zoomAt(next.d/prev.d,next.c)'),'two-finger CAD zoom is isolated from ink and active pen');
 
-// v295: separate photo-only album and shared photo viewer without changing source photos.
+// v296: separate photo-only album and shared photo viewer without changing source photos.
 ok(read('survey/index.html').includes('id="frontNonstructural"')&&read('survey/index.html').includes('state.albumPhotos.nonstructural.push(...added)'),'nonstructural photo collection stored in site album');
 for(const m of ['survey','schmidt','tilt'])ok(read(m+'/index.html').includes('id="sarchPhotoViewer292"')&&read(m+'/index.html').includes('dialog.showModal()'),m+' full size photo viewer');
 
- // v295 DXF structure and exact model coordinates, including escaped Korean annotations.
+ // v296 DXF structure and exact model coordinates, including escaped Korean annotations.
  {
  const dxfSource=read('drawing/index.html'),i=dxfSource.indexOf('function sarchDxfDocument293('),j=dxfSource.indexOf('function sarchExportStamp147()',i);
  const make=new Function(dxfSource.slice(i,j)+';return sarchDxfDocument293')();
@@ -592,7 +592,7 @@ for(const m of ['survey','schmidt','tilt'])ok(read(m+'/index.html').includes('id
  ok(body.includes('10\n12000\n20\n-9000\n30\n0\n11\n22000\n21\n-4000\n')&&body.includes('11\n14450\n')&&body.includes('\\U+CE58\\U+C218 10,000')&&before===JSON.stringify({lines,texts}),'DXF line dimensions and annotations are preserved without changing source');
  }
 
- // v295: copying a survey drawing never copies defects or shares editable sketch data.
+ // v296: copying a survey drawing never copies defects or shares editable sketch data.
  {
  const html=read('survey/index.html'),start=html.indexOf('function sm294CopyPage('),end=html.indexOf("$('sm294CopyPage').onclick",start);
  const copy=new Function(html.slice(start,end)+';return sm294CopyPage')();
@@ -605,7 +605,7 @@ for(const m of ['survey','schmidt','tilt'])ok(read(m+'/index.html').includes('id
  ok(read('sarch-layout-v135.js').includes("[nameLabel,del,get('#sm294CopyPage'),upload,add]"),'copy button placed between delete and add');
  }
 
- // v295: preserve all editable CAD geometry while separating equipment measurement data.
+ // v296: preserve all editable CAD geometry while separating equipment measurement data.
  {
  const draw=read('drawing/index.html'),equip=read('schmidt/index.html');
  const i=draw.indexOf('function sm295CloneSheet('),j=draw.indexOf('async function duplicateSheet()',i);
@@ -618,4 +618,14 @@ for(const m of ['survey','schmidt','tilt'])ok(read(m+'/index.html').includes('id
  const e=cloneEquip({id:'a',image:'img',rotation:90,marks:[1],photos:[2]},'b','외부');
  ok(e.id==='b'&&e.image==='img'&&e.rotation===90&&!('marks' in e)&&!('photos' in e),'equipment copy creates independent background without measurements');
  ok(draw.includes('SARCH_Drawing_')&&draw.includes("type:'application/octet-stream'"),'DXF export uses ASCII filename and generic binary download');
+ }
+
+ // v296: rectangle resizing keeps the opposite corner fixed, clamps coordinates and retains metadata.
+ {
+ const html=read('survey/index.html'),a=html.indexOf('function sm296ResizeRect('),b=html.indexOf('function sm296RegionTarget()',a);
+ const resize=new Function(html.slice(a,b)+';return sm296ResizeRect')(),r={x:30,y:40,w:120,h:60,custom:'keep'};
+ const enlarged=resize(r,'br',{x:190,y:160},300,200,8),shrunken=resize(r,'tl',{x:130,y:90},300,200,8),limited=resize(r,'br',{x:900,y:900},300,200,8),inverted=resize(r,'br',{x:0,y:0},300,200,8);
+ ok(enlarged.x===30&&enlarged.y===40&&enlarged.w===160&&enlarged.h===120&&enlarged.custom==='keep'&&r.w===120,'region resize expands from fixed opposite corner without mutating source');
+ ok(shrunken.x+shrunken.w===150&&shrunken.y+shrunken.h===100&&limited.x+limited.w===300&&limited.y+limited.h===200&&inverted.w===8&&inverted.h===8,'region resize clamps to drawing and prevents inverted rectangles');
+ ok(html.includes("drag.kind==='regionHold'")&&html.includes("drag.kind==='regionResize'")&&html.includes('snapshot();e.defect.regions[e.index]=next;'),'region long press and undoable resize are wired to pointer events');
  }
