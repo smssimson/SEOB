@@ -29,20 +29,14 @@ function groups(state){
  // Keep malformed/orphaned historical records in the report, not in the album.
  var seen=new Set(ordered);
  var orphan=ds.filter(d=>!seen.has(d));
- var all=ordered.concat(orphan),leadByGroup=new Map();
- // The first defect in page order is the group leader, even when it has no photo.
- // Distinct floors must never inherit each other's data if an old group id is reused.
- function groupKey(d){return String(d.pageId)+"::"+String(d.mergeGroupId)}
- all.forEach(d=>{
-  if(d.mergeGroupId&&!leadByGroup.has(groupKey(d)))leadByGroup.set(groupKey(d),d);
- });
+ var all=ordered.concat(orphan);
  var photoNo=0,unshotNo=0;
  all.forEach(d=>{
   var representative=d;
   var p=pages[Number(d.pageId)]||{},key=building(representative.location)||building(p.name)||building(site)||(known.length===1?known[0]:"현장");
   var page=txt(p.name)||"도면",group=ensure(key),photos=Array.isArray(d.photos)?d.photos:[],cause=estimate(representative);
   if(photos.length){
-   // Every original photograph gets its own number/row; content uses group leader.
+   // Every original photograph keeps its own number/row and source details.
    photos.forEach((_,i)=>group.push({d:d,reportDefect:representative,page:page,cause:cause,number:++photoNo,photoIndex:i,hasPhoto:true}));
   }else{
    var localKeys=Array.from(new Set(ordered.filter(x=>Number(x.pageId)===Number(d.pageId)).map(x=>x.mergeGroupId?'g:'+x.mergeGroupId:'d:'+x.id)));var local=localKeys.indexOf(d.mergeGroupId?'g:'+d.mergeGroupId:'d:'+d.id)+1;
