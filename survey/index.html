@@ -1677,7 +1677,7 @@ $('albumPrint').onclick=()=>{
 // 사용자 제공 HWPX 원본 틀의 표/쪽 배치를 유지하여 편집 가능한 한글 파일 생성
 async function exportAlbumHwpx(){
  normalizeState();
- const inside=sm257InteriorExport(),out=sm286ExteriorExport();
+ const inside=sm257InteriorExport();const out=sm286ExteriorExport();
  if(typeof JSZip==='undefined'){alert('HWPX 압축 모듈을 불러오지 못했습니다. 웹앱을 다시 열어주세요.');return}
  const defects=sm69OrderedDefects().map((d,i)=>({d,order:i,page:state.pages[d.pageId]?.name||''})).filter(x=>(x.d.photos||[]).length);
  const entries=[];
