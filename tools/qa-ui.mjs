@@ -49,7 +49,11 @@ async function check(mod,width,height){
       const space=await page.evaluate(()=>{const card=document.querySelector("#frontInside .front-photo-card");if(!card)return {card:false};const sel=card.querySelectorAll(".front-description-fields select")[1];sel.value="__custom__";sel.dispatchEvent(new Event("change",{bubbles:true}));const input=card.querySelector("input[placeholder='위치 직접 입력']");if(!input)return {input:false};const visible=input.getBoundingClientRect().width>100&&input.getBoundingClientRect().height>=40;const before=card.querySelector(".front-caption-preview").textContent;input.dispatchEvent(new CompositionEvent("compositionstart",{data:"기"}));input.value="기";input.dispatchEvent(new InputEvent("input",{data:"기",isComposing:true,bubbles:true}));const uncommitted=card.querySelector(".front-caption-preview").textContent===before;input.value="기계설비실";input.dispatchEvent(new CompositionEvent("compositionend",{data:"기계설비실",bubbles:true}));const committed=card.querySelector(".front-caption-preview").textContent.includes("기계설비실");return {visible,uncommitted,committed,native:input.type==="text"&&input.inputMode==="text"};});
       report(id,"front space native inline input and Korean composition",Object.values(space).every(Boolean),JSON.stringify(space));
     }
-    if(mod==="drawing"){
+    if(mod==="drawing"||mod==="schmidt"){
+    const copyOrder=await page.evaluate(()=>{const copy=document.getElementById('sm294CopyPage'),del=document.getElementById('deleteSheet')||document.getElementById('deletePage'),add=document.getElementById('addSheet')||document.getElementById('sm46AddBlank');return !!(copy&&del&&add&&copy.parentElement===del.parentElement&&copy.parentElement===add.parentElement&&(del.compareDocumentPosition(copy)&Node.DOCUMENT_POSITION_FOLLOWING)&&(copy.compareDocumentPosition(add)&Node.DOCUMENT_POSITION_FOLLOWING))});
+    report(id,"drawing copy button between delete and new drawing",copyOrder);
+  }
+  if(mod==="drawing"){
       const pencil=await page.evaluate(async()=>{
         let saved=null;
         if(!window.SARCHInk231?.open({title:"QA 펜슬",stylusOnly:true,touchNavigation:true,unbounded:true,onSave:s=>{saved=s;return true}}))return {opened:false};
@@ -213,7 +217,7 @@ async function check(mod,width,height){
       report(id,"rectangle creates two wall contours",result.count===countBefore+1&&result.outline===1&&result.preview===0&&result.kind==="wall"&&result.closed&&result.thickness===200&&result.loops.length===2&&JSON.stringify(result.loops[0])!==JSON.stringify(result.loops[1]),JSON.stringify(result));
       const dims=await page.evaluate(()=>{const pi=paths.length-1;const p=paths[pi];for(const [i,n] of [[0,10000],[1,5000],[2,10000],[3,5000]]){selected={type:'edge',pi,i};document.getElementById('edgeLength').value=n;applyEdge()}return {lengths:p.pts.map((_,i)=>Math.round(segLen(p,i))),rectangle:axisRectangle(p),snap:snapInterior({x:99,y:22},{x:0,y:20},10,[[{x:100,y:0},{x:100,y:60}]])}});
       report(id,"rectangle measured opposite sides and 90-degree wall snap",dims.rectangle&&dims.lengths.join()==="10000,5000,10000,5000"&&dims.snap.x===100&&dims.snap.y===20,JSON.stringify(dims));
-      const dxf=await page.evaluate(async()=>{const saved={paths,members,doors,unitScale,download};let output=null;try{paths=[{kind:"wall",wallRole:"exterior",closed:true,wallAlign:"left",thickness:200,pts:[{x:0,y:0},{x:500,y:0},{x:500,y:250},{x:0,y:250}]}];members=[];doors=[];unitScale=20;download=(blob)=>{output=blob};exportDXF();const raw=await output.text(),a=raw.split("0\nSECTION\n2\nENTITIES\n")[1].split("0\nENDSEC\n")[0].trim().split("\n"),xs=[],ys=[];for(let i=0;i+1<a.length;i+=2){if(a[i]==="10"||a[i]==="11")xs.push(Number(a[i+1]));if(a[i]==="20"||a[i]==="21")ys.push(Number(a[i+1]));}return {mm:raw.includes("$INSUNITS\n70\n4\n"),format:raw.includes("$ACADVER\n1\nAC1015\n")&&raw.includes("2\nTABLES\n")&&raw.includes("2\nBLOCKS\n")&&raw.includes("2\nVPORT\n")&&raw.includes("2\nEXTERIOR_WALL\n"),width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys),finite:[...xs,...ys].every(Number.isFinite)}}finally{paths=saved.paths;members=saved.members;doors=saved.doors;unitScale=saved.unitScale;download=saved.download}});
+      const dxf=await page.evaluate(async()=>{const saved={paths,members,doors,unitScale,download};let output=null;try{paths=[{kind:"wall",wallRole:"exterior",closed:true,wallAlign:"left",thickness:200,pts:[{x:0,y:0},{x:500,y:0},{x:500,y:250},{x:0,y:250}]}];members=[];doors=[];unitScale=20;download=(blob)=>{output=blob};exportDXF();const raw=(await output.text()).replace(/\r\n/g,'\n'),a=raw.split("0\nSECTION\n2\nENTITIES\n")[1].split("0\nENDSEC\n")[0].trim().split("\n"),xs=[],ys=[];for(let i=0;i+1<a.length;i+=2){if(a[i]==="10"||a[i]==="11")xs.push(Number(a[i+1]));if(a[i]==="20"||a[i]==="21")ys.push(Number(a[i+1]));}return {mm:raw.includes("$INSUNITS\n70\n4\n"),format:raw.includes("$ACADVER\n1\nAC1015\n")&&raw.includes("2\nTABLES\n")&&raw.includes("2\nBLOCKS\n")&&raw.includes("2\nVPORT\n")&&raw.includes("2\nEXTERIOR_WALL\n"),width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys),finite:[...xs,...ys].every(Number.isFinite)}}finally{paths=saved.paths;members=saved.members;doors=saved.doors;unitScale=saved.unitScale;download=saved.download}});
       report(id,"CAD DXF actual millimetre dimensions",dxf.mm&&dxf.format&&dxf.finite&&Math.abs(dxf.width-10000)<.01&&Math.abs(dxf.height-5000)<.01,JSON.stringify(dxf));
       await page.locator("#modeRect").click();
       await page.mouse.click(b.x+b.width*.4,b.y+b.height*.4);
@@ -1109,7 +1113,7 @@ async function checkThemes(width,height){
  await page.locator("#sarchGlobalTheme").waitFor({state:"attached"});
  const chooser=await page.locator("#sarchWorkChooser").isVisible();
  report("home-"+width,"PWA install and Android APK download are separate controls",await page.locator("#sarchInstallShare155").count()===1&&await page.locator("#sarchDownloadApk").getAttribute("href")==="https://github.com/smssimson/SEOB/releases/download/sarch-v229-android-test/SARCH-v229.apk"&&await page.locator("#sarchInstallShare155 + #sarchDownloadApk").count()===1);
- report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v294");
+ report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v295");
  report("home-"+width,"startup chooser visible without splash",chooser&&await page.locator("#sarchSplash141").count()===0);
  await page.locator("#sarchGoReport").click();
  await page.locator("#rpMyboxFacility").waitFor({state:"visible"});
@@ -1227,7 +1231,7 @@ async function checkNativeHome(width,height,path){
   await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
   const visible=await nav.locator("a").evaluateAll(els=>els.length===3&&els.every(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>=40&&r.left>=0&&r.right<=innerWidth&&s.visibility==="visible"}));
   report(id,"APK and PWA install controls excluded from native bundle",await page.locator("#sarchInstallShare155,#sarchDownloadApk").count()===0);
-  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v294");
+  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v295");
   await nav.getByText("현장업무",{exact:true}).tap();
   await page.locator("#sarchFieldView").waitFor({state:"visible"});
   report(id,"field four modules on same native entry",new URL(page.url()).pathname===path&&await page.locator("#sarchFieldView .module").count()===4);
@@ -1267,7 +1271,7 @@ async function checkNativeHome(width,height,path){
   await nav.getByText("업무 선택",{exact:true}).tap();
   await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
   await page.locator("#sarchManualUpdate").tap();
-  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===294));
+  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===295));
   report(id,"native update only, status node preserved",await page.evaluate(()=>!!document.getElementById("sarchUpdateStatus")&&!document.getElementById("sarch-home-update-v282")&&window.SARCHNativeBundle===true));
   await page.screenshot({path:folder+"/"+id+".png"});
  }catch(e){report(id,"native home smoke",false,String(e).slice(0,400))}finally{await context.close()}
