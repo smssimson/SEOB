@@ -558,7 +558,7 @@ sh258AppendFloorSheets(files,marks,all,age,a,site,day);
 let blob=await makeZip(files),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=(site.name||'SMETRIC').replace(/[\\/:*?"<>|]/g,'_')+'_슈미트시험일지_원본양식.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);alert(`SH ${marks.length}개 출력 완료 · 재령 ${age}일 · 적용계수 ${a}. 실측 20개가 없는 조사 위치의 타격값은 비교용 가상값으로 표시했습니다.`)}catch(e){console.error(e);alert('원본 양식 출력 오류: '+e.message)}finally{btn.disabled=false;btn.textContent='슈미트 시험일지 Excel (.xlsx)'}}
 btn?.addEventListener('click',output);
 })();
-</script><script id="sm-offline-registration-v40">if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=292',{scope:'./'}).catch(e=>console.warn('SMETRIC offline:',e)));</script>
+</script><script id="sm-offline-registration-v40">if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=293',{scope:'./'}).catch(e=>console.warn('SMETRIC offline:',e)));</script>
 <script id="smetric-v43-unified-script">
 (function(){
 "use strict";
@@ -760,7 +760,7 @@ panel.appendChild(sm52Camera);
  const deck=panel.querySelector('.sm43-deck');if(deck)panel.insertBefore(camera,deck.nextSibling);
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready();
-})();</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=292',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();
+})();</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=293',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();
 $('sm63Rotate').onclick=()=>{if(!site)return;page().rotation=((page().rotation||0)+90)%360;syncUI();draw();save()};
 </script><style id="smetric-v66-update-style">
 #smetric-v66-update{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(16px);z-index:2147483646;max-width:min(90vw,370px);padding:9px 14px;border-radius:11px;background:rgba(24,47,63,.91);color:#e9fff5;box-shadow:0 6px 24px rgba(0,0,0,.16);font:500 12px/1.5 system-ui,sans-serif;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s,transform .3s}
@@ -771,21 +771,21 @@ const BASE='/SEOB/';let shown=false;let running=false;
 function toast(message){if(shown)return;shown=true;let el=document.getElementById('smetric-v66-update');if(!el){el=document.createElement('div');el.id='smetric-v66-update';el.setAttribute('role','status');el.setAttribute('aria-live','polite');document.body.appendChild(el)}el.textContent=message;requestAnimationFrame(()=>el.classList.add('visible'));setTimeout(()=>{el.classList.remove('visible');setTimeout(()=>el.remove(),350)},4500)}
 function status(worker){return new Promise(resolve=>{if(!worker)return resolve(null);const ch=new MessageChannel();let timer=setTimeout(()=>resolve(null),4500);ch.port1.onmessage=e=>{clearTimeout(timer);resolve(e.data)};try{worker.postMessage({type:'SMETRIC_OFFLINE_STATUS'},[ch.port2])}catch(e){clearTimeout(timer);resolve(null)}})}
 async function run(){if(running||!navigator.onLine)return;running=true;try{
- const reg=await navigator.serviceWorker.register(BASE+'seob-sw.js?v=292',{scope:BASE,updateViaCache:'none'});
+ const reg=await navigator.serviceWorker.register(BASE+'seob-sw.js?v=293',{scope:BASE,updateViaCache:'none'});
  await reg.update();
  // New worker may be installing; only report success after it has activated and cached all files.
  let worker=reg.active;if(reg.installing){await new Promise(resolve=>{const w=reg.installing;const timeout=setTimeout(resolve,18000);w.addEventListener('statechange',()=>{if(w.state==='activated'||w.state==='redundant'){clearTimeout(timeout);resolve()}})});worker=reg.active}
  if(reg.waiting){worker=reg.waiting}
  const result=await status(worker);
- if(result&&result.version==='v292'&&result.ready&&worker===reg.active){
+ if(result&&result.version==='v293'&&result.ready&&worker===reg.active){
    // Also refresh per-module registrations; they have their own offline scopes.
    const regs=await navigator.serviceWorker.getRegistrations();
    const locals=regs.filter(r=>r.scope!==reg.scope&&r.scope.startsWith(reg.scope)&&/\/(survey|drawing|schmidt|tilt)\/$/.test(r.scope));
    await Promise.allSettled(locals.map(r=>r.update()));
    const checks=await Promise.all(locals.map(r=>status(r.active)));
-   if(!checks.every(x=>x?.ready&&x.version==='v292'))return;
+   if(!checks.every(x=>x?.ready&&x.version==='v293'))return;
    let previous=null;try{previous=localStorage.getItem('sarch-offline-ready-release');localStorage.setItem('sarch-offline-ready-release','281')}catch(e){}
-   if(previous&&Number(previous)<292)toast('✓ S:ARCH v292 오프라인 업데이트 준비 완료');
+   if(previous&&Number(previous)<293)toast('✓ S:ARCH v293 오프라인 업데이트 준비 완료');
    
  }
 }catch(e){console.warn('SMETRIC v66 update:',e)}finally{running=false}}
@@ -849,7 +849,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)run()});
 <script defer src="../sarch-workspace-v142.js?v=161"></script>
 <link rel="stylesheet" href="../sarch-shell-v145.css?v=147">
 <script defer src="../sarch-shell-v145.js?v=145"></script>
-<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=292"><script defer src="../sarch-theme-v214.js?v=292"></script><script defer src="../sarch-mybox-files-v282.js"></script><style>
+<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=293"><script defer src="../sarch-theme-v214.js?v=293"></script><script defer src="../sarch-mybox-files-v282.js"></script><style>
 #sarchPhotoViewer292{position:fixed;inset:0;margin:auto;width:min(96vw,1200px);max-width:96vw;max-height:94vh;padding:12px;background:#101722;color:#fff;border:1px solid #718096;border-radius:12px;z-index:2147483647;box-sizing:border-box;overflow:auto}
 #sarchPhotoViewer292::backdrop{background:rgba(0,0,0,.85)}
 #sarchPhotoViewer292:not([open]){display:none!important}
