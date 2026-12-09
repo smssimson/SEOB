@@ -28,6 +28,24 @@ async function check(mod,width,height){
   await page.waitForSelector("body.sarch-v142",{timeout:10000});
   await page.waitForTimeout(950);
   report(id,"loaded",res.ok());
+  if(width===1280){
+    const handwriting=await page.evaluate(async(mod)=>{
+      const key={survey:'pageLabel',drawing:'sm46SheetName',schmidt:'floor',tilt:'sm46SheetName'}[mod];
+      const el=document.getElementById(key),api=window.SARCHText285;
+      if(!api||!el)return {editor:false};
+      const editor=api.editable(el)&&getComputedStyle(el).userSelect==='text'&&getComputedStyle(el).touchAction==='auto';
+      const later=document.createElement('input');document.body.append(later);await new Promise(r=>setTimeout(r,20));
+      const dynamic=api.editable(later)&&later.inputMode==='text';later.remove();
+      const pending=api.ask('QA 필기','기존 이름');const dlg=document.getElementById('sarchTextEntry285'),input=dlg.querySelector('input');
+      input.value='지상2층';input.dispatchEvent(new CompositionEvent('compositionstart',{data:'지'}));
+      dlg.querySelector('button[type=submit]').click();const composing=dlg.open;
+      input.dispatchEvent(new CompositionEvent('compositionend',{data:'지상2층'}));dlg.querySelector('button[type=submit]').click();
+      const committed=await pending==='지상2층';
+      const cancelled=api.ask('QA 취소','기존');document.querySelector('#sarchTextEntry285 button[type=button]').click();
+      return {editor,dynamic,composing,committed,cancelled:await cancelled===null};
+    },mod);
+    report(id,"editable text fields, dynamic fields, IME composition and cancel",Object.values(handwriting).every(Boolean),JSON.stringify(handwriting));
+  }
 
   await page.waitForSelector("body.sarch-shell-v145",{timeout:10000});
   const cameraAligned=await page.evaluate(mod=>{
@@ -1006,7 +1024,7 @@ async function checkThemes(width,height){
  await page.locator("#sarchGlobalTheme").waitFor({state:"attached"});
  const chooser=await page.locator("#sarchWorkChooser").isVisible();
  report("home-"+width,"PWA install and Android APK download are separate controls",await page.locator("#sarchInstallShare155").count()===1&&await page.locator("#sarchDownloadApk").getAttribute("href")==="https://github.com/smssimson/SEOB/releases/download/sarch-v229-android-test/SARCH-v229.apk"&&await page.locator("#sarchInstallShare155 + #sarchDownloadApk").count()===1);
- report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v281");
+ report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v285");
  report("home-"+width,"startup chooser visible without splash",chooser&&await page.locator("#sarchSplash141").count()===0);
  await page.locator("#sarchGoReport").click();
  await page.locator("#rpMyboxFacility").waitFor({state:"visible"});
@@ -1124,7 +1142,7 @@ async function checkNativeHome(width,height,path){
   await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
   const visible=await nav.locator("a").evaluateAll(els=>els.length===3&&els.every(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>=40&&r.left>=0&&r.right<=innerWidth&&s.visibility==="visible"}));
   report(id,"APK and PWA install controls excluded from native bundle",await page.locator("#sarchInstallShare155,#sarchDownloadApk").count()===0);
-  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v281");
+  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v285");
   await nav.getByText("현장업무",{exact:true}).tap();
   await page.locator("#sarchFieldView").waitFor({state:"visible"});
   report(id,"field four modules on same native entry",new URL(page.url()).pathname===path&&await page.locator("#sarchFieldView .module").count()===4);
@@ -1164,8 +1182,8 @@ async function checkNativeHome(width,height,path){
   await nav.getByText("업무 선택",{exact:true}).tap();
   await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
   await page.locator("#sarchManualUpdate").tap();
-  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===281));
-  report(id,"native update only, status node preserved",await page.evaluate(()=>!!document.getElementById("sarchUpdateStatus")&&!document.getElementById("sarch-home-update-v281")&&window.SARCHNativeBundle===true));
+  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===285));
+  report(id,"native update only, status node preserved",await page.evaluate(()=>!!document.getElementById("sarchUpdateStatus")&&!document.getElementById("sarch-home-update-v282")&&window.SARCHNativeBundle===true));
   await page.screenshot({path:folder+"/"+id+".png"});
  }catch(e){report(id,"native home smoke",false,String(e).slice(0,400))}finally{await context.close()}
 }
