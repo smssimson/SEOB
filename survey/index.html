@@ -424,14 +424,14 @@ function sm289Cross(a,b,c,d){const orient=(p,q,r)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)
 function sm289Intersects(points,poly){return points.some(p=>sm289Inside(p,poly))||points.some((p,i)=>i>0&&poly.some((q,j)=>sm289Cross(points[i-1],p,q,poly[(j+1)%poly.length])))}
 function sm289Select(poly){sm289Picked.clear();for(const d of currentDefects()){const regions=(d.regions||[]).map(r=>[{x:r.x,y:r.y},{x:r.x+r.w,y:r.y},{x:r.x+r.w,y:r.y+r.h},{x:r.x,y:r.y+r.h},{x:r.x,y:r.y}]);if(sm289Inside(d.point,poly)||sm289Intersects(d.line||[],poly)||regions.some(r=>sm289Intersects(r,poly)||poly.some(p=>sm289Inside(p,r))))for(const m of sm289Members(d,currentDefects()))sm289Picked.add(m.id)}sm289Sync()}
 function sm289Copy(){const ds=currentDefects().filter(d=>sm289Picked.has(d.id));if(!img||!ds.length)return;sm289Clipboard={site:siteId,page:state.pages[state.activePage],width:img.width,height:img.height,count:sm289Logical(ds).length,records:structuredClone(ds)};sm289Picked.clear();sm289Path=null;setMode('pin');sm289Sync();draw()}
-function sm289Clones(clip,pageId,w,h,nextId){const sx=w/clip.width,sy=h/clip.height,groups=new Map(),ids=new Map();const point=p=>({...p,x:p.x*sx,y:p.y*sy});const ds=structuredClone(clip.records);for(const d of ds){const old=d.id;d.id=nextId++;delete d.galleryRefs;ids.set(old,d.id);d.pageId=pageId;d.point=point(d.point);if(Array.isArray(d.line))d.line=d.line.map(point);if(Array.isArray(d.regions))d.regions=d.regions.map(r=>({...r,x:r.x*sx,y:r.y*sy,w:r.w*sx,h:r.h*sy}));for(const k of ['labelOffset','linkJointOffset'])if(d[k])d[k]=point(d[k]);for(const k of ['mergeGroupId','regionGroupId'])if(d[k]){if(!groups.has(d[k]))groups.set(d[k],'copy-'+d.id+'-'+groups.size+'-'+Date.now().toString(36));d[k]=groups.get(d[k])}}return {ds,nextId}}
+function sm289Clones(clip,pageId,w,h,nextId){const sx=w/clip.width,sy=h/clip.height,groups=new Map(),ids=new Map();const point=p=>({...p,x:p.x*sx,y:p.y*sy});const ds=structuredClone(clip.records);for(const d of ds){const old=d.id;d.id=nextId++;delete d.galleryRefs;ids.set(old,d.id);d.pageId=pageId;d.point=point(d.point);if(Array.isArray(d.line))d.line=d.line.map(point);if(Array.isArray(d.regions))d.regions=d.regions.map(r=>({...r,x:r.x*sx,y:r.y*sy,w:r.w*sx,h:r.h*sy}));for(const k of ['labelOffset','linkJointOffset'])if(d[k])d[k]=point(d[k]);for(const k of ['mergeGroupId','regionGroupId'])if(d[k]){if(!groups.has(d[k]))groups.set(d[k],'copy-'+d.id+'-'+groups.size+'-'+Date.now().toString(36));d[k]=groups.get(d[k])}}for(const d of ds){if(d.mergeMasterId!==undefined){if(ids.has(d.mergeMasterId))d.mergeMasterId=ids.get(d.mergeMasterId);else delete d.mergeMasterId}}return {ds,nextId}}
 function sm289Paste(){const clip=sm289Clipboard;if(!clip||clip.site!==siteId||!img||!state.pages[state.activePage]?.image)return;if(clip.page===state.pages[state.activePage]&&!confirm('같은 도면에 복사한 결함을 추가할까요?'))return;if(Math.abs(img.width/img.height/(clip.width/clip.height)-1)>.02&&!confirm('도면의 가로세로 비율이 다릅니다. 상대 위치에 맞춰 붙여넣고 실제 결함 위치를 확인하시겠습니까?'))return;const next=Math.max(Number(state.nextId)||1,...state.defects.map(d=>Number(d.id)+1).filter(Number.isFinite));const result=sm289Clones(clip,state.activePage,img.width,img.height,next);snapshot();state.nextId=result.nextId;state.defects.push(...result.ds);selected=result.ds[0]?.id??null;persist();refresh();draw()}
 $('sm289Lasso').onclick=()=>{if(mode==='lasso'){setMode('pin');draw();return}sm192ExitSelect();sm289PickPage=state.pages[state.activePage];sm289Picked.clear();sm289Path=null;setMode('lasso');refresh();draw()};
 $('sm289Copy').onclick=sm289Copy;$('sm289Paste').onclick=sm289Paste;
 
 function refreshPages(){normalizeState();let sel=$('pageSelect');sel.innerHTML='';state.pages.forEach((p,i)=>{let o=document.createElement('option');o.value=i;o.textContent=`${i+1}. ${p.name}`;sel.appendChild(o)});sel.value=String(state.activePage);$('sm63Rotate').textContent='⟳ 회전 '+(state.pages[state.activePage]?.rotation||0)+'°';$('pageCounter').textContent=state.pages.length?`${state.activePage+1} / ${state.pages.length} 페이지`:'도면 없음';$('pageLabel').value=state.pages[state.activePage]?.name||'';$('prevPage').disabled=state.activePage<=0;$('nextPage').disabled=state.activePage>=state.pages.length-1;$('sm294CopyPage').disabled=!state.pages[state.activePage]?.image}function switchPage(n){if(n<0||n>=state.pages.length)return;sm289ClearHold();setMode('pin');state.activePage=n;selected=null;preview=null;refreshPages();loadImage(state.pages[n].image);refresh();persist()}$('sm63Rotate').onclick=()=>{const p=state.pages[state.activePage];if(!p)return;p.rotation=((p.rotation||0)+90)%360;refreshPages();draw();persist()};$('prevPage').onclick=()=>switchPage(state.activePage-1);$('nextPage').onclick=()=>switchPage(state.activePage+1);$('pageSelect').onchange=e=>switchPage(Number(e.target.value));$('renamePage').onclick=()=>{let p=state.pages[state.activePage];if(!p)return;p.name=$('pageLabel').value.trim()||`도면 ${state.activePage+1}`;refreshPages();persist()};$('pageLabel').addEventListener('input',()=>{const p=state.pages[state.activePage];if(!p)return;p.name=$('pageLabel').value||`도면 ${state.activePage+1}`;const opt=$('pageSelect').options[state.activePage];if(opt)opt.textContent=`${state.activePage+1}. ${p.name}`;persist()});$('sm46AddBlank').onclick=()=>{snapshot();let index=Math.min(state.activePage+1,state.pages.length);state.pages.splice(index,0,{name:`도면 ${state.pages.length+1}`,image:null});state.defects.forEach(d=>{if(d.pageId>=index)d.pageId++});state.activePage=index;selected=null;refreshPages();loadImage(null);refresh();persist()};function blankState(name='새 현장'){return {project:name,drawingName:'',image:null,pages:[],activePage:0,defects:[],nextId:1,albumPhotos:{outside:[],inside:[]}}}
 
- // v297: duplicate the drawing background only. Existing defect records remain attached to their original pages.
+ // v298: duplicate the drawing background only. Existing defect records remain attached to their original pages.
  function sm294CopyPage(data,index,name){
   const source=data.pages[index];if(!source?.image)return -1;
   const copy={name,image:source.image};
@@ -531,7 +531,10 @@ $('sm155SizeAll').addEventListener('click',()=>{
 
 
 /* v289: one logical defect number, all original component records remain intact. */
-let sm163MergeMode=false,sm163Chosen=new Set();
+let sm163MergeMode=false,sm163Chosen=new Set(),sm298FirstId=null;
+function sm298Representative(group){return group.find(d=>group.some(m=>m.mergeMasterId===d.id))||group[0]}
+function sm298GroupMembers(d,defs){return d.mergeGroupId?defs.filter(m=>m.mergeGroupId===d.mergeGroupId&&m.pageId===d.pageId):[d]}
+function sm298Secondary(d,defs){const group=sm298GroupMembers(d,defs);return group.length>1&&sm298Representative(group)!==d}
 function sm163Groups(){
  const groups=new Map();
  currentDefects().forEach(d=>{if(!d.mergeGroupId)return;
@@ -540,7 +543,7 @@ function sm163Groups(){
  return groups;
 }
 let sm192MergeState=null,sm192MergePage=-1;
-function sm192ExitSelect(){sm163MergeMode=false;sm163Chosen.clear();}
+function sm192ExitSelect(){sm163MergeMode=false;sm163Chosen.clear();sm298FirstId=null;}
 function sm163UI(){
  if(sm163MergeMode&&(sm192MergeState!==state||sm192MergePage!==state.activePage))sm192ExitSelect();
  const bar=$('sm192GroupBar'),button=$('sm163MergeToggle'),release=$('sm163MergeRemove'),status=$('sm163MergeStatus');
@@ -553,11 +556,11 @@ function sm163UI(){
 }
 function sm192StartSelect(d){
  sm192MergeState=state;sm192MergePage=state.activePage;sm163MergeMode=true;sm163Chosen.clear();
- sm163Chosen.add(d.id);selected=d.id;refresh();draw();
+ sm298FirstId=d.id;sm163Chosen.add(d.id);selected=d.id;refresh();draw();
 }
 function sm163Pick(d){
  if(!sm163MergeMode){sm192StartSelect(d);return}
- if(sm163Chosen.has(d.id))sm163Chosen.delete(d.id);else sm163Chosen.add(d.id);
+ if(sm163Chosen.has(d.id)){if(d.id===sm298FirstId)return;sm163Chosen.delete(d.id)}else sm163Chosen.add(d.id);
  selected=d.id;refresh();draw();
 }
 function sm192BindHold(button,d){
@@ -578,28 +581,28 @@ function sm163Finish(){
  if(choices.some(d=>d.mergeGroupId&&(sm163Groups().get(d.mergeGroupId)?.length||0)>1)){alert('기존 통합 결함을 먼저 해제하세요.');return}
  if(choices.length===1){alert('통합할 결함을 최소 2개 선택하세요.');return}
  if(choices.length>=2){
-  const first=choices[0],name=d=>(d.types||[]).map(cleanDefectType).sort().join('|');
+  const first=choices.find(d=>d.id===sm298FirstId)||choices[0],name=d=>(d.types||[]).map(cleanDefectType).sort().join('|');
   const mismatchedType=choices.filter(d=>name(d)!==name(first)).map(pageNumber);
   const mismatchedSize=choices.filter(d=>defectSpecText(d)!==defectSpecText(first)).map(pageNumber);
   if(mismatchedType.length||mismatchedSize.length){
    const detail=[mismatchedType.length?'종류가 다른 번호: '+mismatchedType.join(', ')+'번':'',
     mismatchedSize.length?'크기가 다른 번호: '+mismatchedSize.join(', ')+'번':''].filter(Boolean).join('\\n');
    if(!confirm(first&&pageNumber(first)+'번을 기준으로 확인했습니다.\\n'+detail+'\\n계속 진행하시겠습니까?'))return;
-   if(!confirm('결함 종류 또는 크기가 다른 항목이 포함됩니다.\\n도면에는 하나의 번호와 결합된 설명을 표시하고, 모든 원본 결함 내용·규격·사진은 유지됩니다.\\n통합을 최종 확정하시겠습니까?'))return;
+   if(!confirm('결함 종류 또는 크기가 다른 항목이 포함됩니다.\\n도면에는 처음 선택한 대표 결함의 내용과 연결 화살표만 표시하고, 모든 원본 결함 내용·규격·사진은 유지됩니다.\\n통합을 최종 확정하시겠습니까?'))return;
   }
   snapshot();const id='merge-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
-  choices.forEach(d=>{d.mergeGroupId=id});selected=first.id;persist();
+  choices.forEach(d=>{d.mergeGroupId=id;d.mergeMasterId=first.id});selected=first.id;persist();
   if(!showDefectLabels)$('labelToggle').click();
  }
- sm163MergeMode=false;sm163Chosen.clear();refresh();draw();
+ sm192ExitSelect();refresh();draw();
 }
 function sm163Release(){
  const picks=sm163MergeMode?currentDefects().filter(d=>sm163Chosen.has(d.id)):currentDefects().filter(d=>d.id===selected);
  const groups=sm163Groups(),targets=picks.filter(d=>d.mergeGroupId&&(groups.get(d.mergeGroupId)?.length||0)>1);
  if(!targets.length)return;
  snapshot();const touched=new Set(targets.map(d=>d.mergeGroupId));
- for(const d of targets){delete d.mergeGroupId;delete d.regionGroupId}
- for(const gid of touched){const remaining=currentDefects().filter(d=>d.mergeGroupId===gid);if(remaining.length===1){delete remaining[0].mergeGroupId;delete remaining[0].regionGroupId}}
+ for(const d of targets){delete d.mergeGroupId;delete d.regionGroupId}for(const d of targets)delete d.mergeMasterId;
+ for(const gid of touched){const remaining=currentDefects().filter(d=>d.mergeGroupId===gid);if(remaining.length===1){delete remaining[0].mergeGroupId;delete remaining[0].regionGroupId;delete remaining[0].mergeMasterId}else if(remaining.length>1){const master=sm298Representative(remaining);remaining.forEach(d=>d.mergeMasterId=master.id)}}
  sm192ExitSelect();persist();refresh();draw();
 }
 $('sm163MergeToggle').onclick=sm163Finish;
@@ -612,7 +615,7 @@ function sm163Labels(g,defs,points,bounds,fontFor,offset){
   groups.get(d.mergeGroupId).push(d)});
  defs.forEach((d,i)=>{
   const grp=d.mergeGroupId?groups.get(d.mergeGroupId):null;
-  if(grp&&grp.length>1&&grp[0]!==d)return;
+  if(grp&&grp.length>1&&sm298Representative(grp)!==d)return;
   const links=grp&&grp.length>1?grp.map(m=>({d:m,p:points[defs.indexOf(m)]})):[];
   rects.push(drawLabel(g,points[i],d,bounds,fontFor(d),offset,occupied,points,links.length?links:[{d,p:points[i]}]));
  });
@@ -670,7 +673,7 @@ function sm170PaintRect(g,r,d,toScreen){
  g.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);g.restore();
 }
 
-// v297: long-press a region to expose four resize handles; commit only on pointer release.
+// v298: long-press a region to expose four resize handles; commit only on pointer release.
 let sm296RegionEdit=null;
 function sm296ResizeRect(r,corner,p,width,height,minSize){
  const left=corner.includes('l'),top=corner.includes('t'),ax=left?r.x+r.w:r.x,ay=top?r.y+r.h:r.y;
@@ -735,7 +738,7 @@ function sm170CompleteRegionJoin(){
  const kind=d=>(d.types||[]).join('|'),diff=ds.filter(d=>kind(d)!==kind(ds[0])).map(pageNumber);
  if(ds.some(d=>d.mergeGroupId&&currentDefects().filter(x=>x.mergeGroupId===d.mergeGroupId).length>1)){alert('기존 통합 그룹에서 먼저 해제한 후 구간을 결합하세요.');return}if(diff.length&&!confirm(diff.join(', ')+'번 결함 종류가 다릅니다. 그래도 구간을 결합하시겠습니까?'))return;
  const gid='box-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
- snapshot();ds.forEach(d=>{d.regionGroupId=gid;d.mergeGroupId=gid});
+ snapshot();const master=ds.find(d=>d.id===[...sm170RegionPicks][0])||ds[0];ds.forEach(d=>{d.regionGroupId=gid;d.mergeGroupId=gid;d.mergeMasterId=master.id});
  sm170RegionPicks.clear();selected=ds[0].id;setMode('pin');persist();refresh();draw();
 }
 
@@ -812,7 +815,7 @@ function sm177PaintAnchors(g,source,owner,c,t,activeC,activeL){
 let annotationRects=[];
 function overlaps(a,b,pad=4){return a.x<b.x+b.w+pad&&a.x+a.w+pad>b.x&&a.y<b.y+b.h+pad&&a.y+a.h+pad>b.y}
 function drawLabel(g,p,d,bounds,fontSize,offsetFactor,occupied,markers,links=[]){
- g.save();g.font=`bold ${fontSize}px Dotum, Arial, sans-serif`;g.textBaseline='middle';g.textAlign='left';const text=links.length>1?sm289GroupLabel(links.map(link=>link.d)):defectLabel(d);const fullW=g.measureText(text).width;const maxW=Math.max(80,bounds.width-8);let display=text;
+ g.save();g.font=`bold ${fontSize}px Dotum, Arial, sans-serif`;g.textBaseline='middle';g.textAlign='left';const text=defectLabel(d);const fullW=g.measureText(text).width;const maxW=Math.max(80,bounds.width-8);let display=text;
  if(fullW>maxW){let cut=text.length;while(cut>3&&g.measureText(text.slice(0,cut)+'…').width>maxW)cut--;display=text.slice(0,cut)+'…'}
  const tw=g.measureText(display).width,h=fontSize+6,gap=fontSize+2;
  let x=p.x+gap,y=p.y;let movable=!!d.labelOffset&&Number.isFinite(d.labelOffset.x)&&Number.isFinite(d.labelOffset.y);
@@ -825,7 +828,8 @@ function drawLabel(g,p,d,bounds,fontSize,offsetFactor,occupied,markers,links=[])
  const snapPaint=[],jointPaint=[];
  for(const link of links){
   const q=link.p;
-  const radius=Math.max(11,bounds.width/115)*sm155MarkerFactor(link.d);
+  const secondary=links.length>1&&link.d!==d;
+  const radius=secondary?0:Math.max(11,bounds.width/115)*sm155MarkerFactor(link.d);
   const circ=sm177CircleAnchors(q,radius),label=sm177TextAnchors({x,y:y-h/2,w:tw,h});
   const pair=sm177AnchorPair(circ,label,
    SM177_SIDES.includes(link.d.linkCircleSide)?link.d.linkCircleSide:null,
@@ -842,6 +846,7 @@ function drawLabel(g,p,d,bounds,fontSize,offsetFactor,occupied,markers,links=[])
   g.beginPath();g.strokeStyle=annotationColor(link.d);g.lineWidth=Math.max(1.2,fontSize*.13);
   g.lineCap='round';g.lineJoin='round';
   g.moveTo(at.x,at.y);g.lineTo(mid.x,mid.y);g.lineTo(end.x,end.y);g.stroke();
+  if(secondary){const from=Math.hypot(mid.x-at.x,mid.y-at.y)>1e-6?mid:end,angle=Math.atan2(from.y-at.y,from.x-at.x),size=Math.max(7,fontSize*.48);g.beginPath();g.moveTo(at.x,at.y);g.lineTo(at.x+size*Math.cos(angle-.55),at.y+size*Math.sin(angle-.55));g.lineTo(at.x+size*Math.cos(angle+.55),at.y+size*Math.sin(angle+.55));g.closePath();g.fillStyle=annotationColor(link.d);g.fill()}
   if(g===ctx){
    sm177Segments.push({id:link.d.id,a:at,b:mid},{id:link.d.id,a:mid,b:end});
    sm170Joints.push({id:link.d.id,x:mid.x,y:mid.y});
@@ -866,6 +871,7 @@ function sm192RenderMarks(g,ds,image,labels){
   if(d.line&&d.line.length){g.beginPath();d.line.forEach((p,j)=>j?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.strokeStyle=annotationColor(d);g.lineWidth=Math.max(2,width/900);g.lineJoin='round';g.lineCap='round';g.stroke()}
   sm173PaintDefectRegion(g,d,ds,p=>p);
   const p=d.point,r=Math.max(11,width/115)*sm155MarkerFactor(d);
+  if(labels&&sm298Secondary(d,ds)&&!(g===ctx&&sm163MergeMode))return;
   g.beginPath();g.arc(p.x,p.y,r,0,Math.PI*2);g.fillStyle=annotationColor(d);g.fill();g.strokeStyle='#fff';g.lineWidth=Math.max(1.8,r*.14);g.stroke();
   g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='bold '+Math.max(13,r*1.18)+'px Dotum, sans-serif';
   g.fillText(String(sm289Number(d)),p.x,p.y);
@@ -1233,7 +1239,7 @@ function fillPreset(id,vals,unit){let sel=$(id);if(!sel)return;sel.innerHTML='<o
   $('treatmentWidthWrap').style.display=crack?'block':'none';$('treatmentWidth').value=Number(d.treatmentWidth)>0?d.treatmentWidth:(d.width??'');$('treatmentWidth').oninput=e=>{d.treatmentWidth=e.target.value;d.qtyManual=false;d.repairQty='';persist();updateQtyUI();draw()};const sm71Members=['기둥','벽체','보','슬래브','바닥','천장','계단','난간','창호','문'];
 let sm71Raw=String(d.location||'').trim(),sm71Match=sm71Members.find(m=>sm71Raw===m||sm71Raw.endsWith(' '+m));
 let sm71Base=sm71Match?(sm71Raw===sm71Match?'':sm71Raw.slice(0,-sm71Match.length).trim()):sm71Raw;
-if(members.length>1){const panel=document.createElement('section');panel.style.cssText='padding:8px;margin:8px 0;border:1px solid var(--line);border-radius:8px';const title=document.createElement('strong');title.textContent=idx+'번 병합 내용 · 원본 '+members.length+'개';panel.append(title);for(const [i,m] of members.entries()){const b=document.createElement('button');b.type='button';b.style.cssText='display:block;text-align:left;width:100%;white-space:pre-wrap;margin:5px 0';b.classList.toggle('active',m.id===d.id);b.textContent=(i+1)+'. '+[defectLabel(m),m.location,m.memo,m.causeEstimate,(m.photos||[]).length+'장'].filter(Boolean).join(' · ');b.onclick=()=>{selected=m.id;refresh();draw()};panel.append(b)}const release=document.createElement('button');release.type='button';release.textContent='병합 해제';release.onclick=()=>{if(!confirm('병합을 해제하고 원본 결함 번호를 복원할까요?'))return;const picks=sm289Members(d,currentDefects());snapshot();for(const m of picks){delete m.mergeGroupId;delete m.regionGroupId}sm192ExitSelect();persist();refresh();draw()};panel.append(release);ed.prepend(panel)}
+if(members.length>1){const panel=document.createElement('section');panel.style.cssText='padding:8px;margin:8px 0;border:1px solid var(--line);border-radius:8px';const title=document.createElement('strong');title.textContent=idx+'번 병합 내용 · 원본 '+members.length+'개';panel.append(title);for(const [i,m] of members.entries()){const b=document.createElement('button');b.type='button';b.style.cssText='display:block;text-align:left;width:100%;white-space:pre-wrap;margin:5px 0';b.classList.toggle('active',m.id===d.id);b.textContent=(i+1)+'. '+[defectLabel(m),m.location,m.memo,m.causeEstimate,(m.photos||[]).length+'장'].filter(Boolean).join(' · ');b.onclick=()=>{selected=m.id;refresh();draw()};panel.append(b)}const release=document.createElement('button');release.type='button';release.textContent='병합 해제';release.onclick=()=>{if(!confirm('병합을 해제하고 원본 결함 번호를 복원할까요?'))return;const picks=sm289Members(d,currentDefects());snapshot();for(const m of picks){delete m.mergeGroupId;delete m.regionGroupId;delete m.mergeMasterId}sm192ExitSelect();persist();refresh();draw()};panel.append(release);ed.prepend(panel)}
 $('locationMember').value=sm71Match||'';$('location').value=sm71Base;
 const spaces=FRONT_SPACES;
 const locationPreset=$('sm192LocationPreset'),locationInput=$('location');locationInput.type='text';locationInput.inputMode='text';locationInput.style.minHeight='44px';locationInput.style.fontSize='16px';let locationComposing=false;locationInput.addEventListener('compositionstart',()=>{locationComposing=true});locationInput.addEventListener('compositionend',()=>{locationComposing=false;sm71SaveLocation()});locationInput.addEventListener('change',()=>{if(!locationComposing)sm71SaveLocation()});
@@ -1260,7 +1266,7 @@ $('cameraBtn').onclick=openSelectedCamera;
 $('autoCamera').checked=localStorage.getItem('smetric_auto_camera')!=='off';
 $('autoCamera').onchange=e=>localStorage.setItem('smetric_auto_camera',e.target.checked?'on':'off');
 $('quickDefectType').onchange=()=>{const d=state.defects.find(x=>x.id===selected);if(d&&(!d.types||!d.types.length)){d.types=[$('quickDefectType').value];persist();refresh();draw()}};
-function deleteDefect(id){const d=state.defects.find(x=>x.id===id);if(!d)return;const n=pageNumber(d);if(!window.confirm(n+'번 결함을 삭제할까요? 삭제 후 번호가 자동으로 정렬됩니다.'+sm290DeleteMessage()))return;const owner=siteId,refs=d.galleryRefs||[];snapshot();state.defects=state.defects.filter(x=>x.id!==id);if(d.mergeGroupId){const remain=state.defects.filter(x=>x.mergeGroupId===d.mergeGroupId);if(remain.length===1)delete remain[0].mergeGroupId}selected=null;persist();refresh();draw();void sm290DeleteLinked(refs,owner)}
+function deleteDefect(id){const d=state.defects.find(x=>x.id===id);if(!d)return;const n=pageNumber(d);if(!window.confirm(n+'번 결함을 삭제할까요? 삭제 후 번호가 자동으로 정렬됩니다.'+sm290DeleteMessage()))return;const owner=siteId,refs=d.galleryRefs||[];snapshot();state.defects=state.defects.filter(x=>x.id!==id);if(d.mergeGroupId){const remain=state.defects.filter(x=>x.mergeGroupId===d.mergeGroupId);if(remain.length===1){delete remain[0].mergeGroupId;delete remain[0].regionGroupId;delete remain[0].mergeMasterId}else if(remain.length>1){const master=sm298Representative(remain);remain.forEach(d=>d.mergeMasterId=master.id)}}selected=null;persist();refresh();draw();void sm290DeleteLinked(refs,owner)}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function add(point,line,region){snapshot();let d={id:state.nextId++,pageId:state.activePage,point:clampPoint(point),line:line||null,types:line?['구조체 균열']:[],location:'',width:'',length:'',count:1,qtyManual:false,memo:'',photos:[]};if(region)d.regions=[region];state.defects.push(d);sm79AutoOrder();selected=d.id;persist();refresh();draw();if($('autoCamera').checked)openSelectedCamera()}function setMode(m){if(m!==mode){sm296CancelRegionDrag();sm296RegionEdit=null}if(m!=='lasso'){sm289ClearHold();sm289Picked.clear();sm289Path=null}mode=m;for(let [id,key] of [['pinBtn','pin'],['crackBtn','crack'],['moveBtn','move'],['sm170RectBtn','region'],['sm170JoinBtn','regionJoin'],['sm289Lasso','lasso']])$(id).classList.toggle('active',m===key);sm289Sync()}// v195: finger input enabled by default; retain an explicit pen-only preference.
 try{const preferred=localStorage.getItem('sarch_survey_finger_draw');$('smFingerDraw').checked=preferred!=='off'}catch(_){}
 $('smFingerDraw').onchange=e=>{try{localStorage.setItem('sarch_survey_finger_draw',e.target.checked?'on':'off')}catch(_){}};
@@ -1586,7 +1592,7 @@ $('repairCsv').onclick=async()=>{
  finally{button.disabled=false}
 };
 
-document.getElementById('smSurveyQualityButton').onclick=()=>{const ds=state?.defects||[],empty=ds.filter(d=>!Array.isArray(d.photos)||!d.photos.length).length;document.getElementById('smSurveyQualityResult').textContent=`현재 도면 ${state?.pages?.length||0}개 · 결함 ${ds.length}건 · 사진 미첨부 ${empty}건`};async function init(){try{db=await dbOpen();let all=await getSites();if(!all.length){let old=localStorage.getItem('inspection-v1');if(old){try{let o=JSON.parse(old);if(Array.isArray(o.defects)){siteId=uid();state=o;normalizeState();await saveNow()}}catch(e){console.warn(e)}}if(!siteId){siteId=uid();state=blankState();await saveNow()}all=await getSites()}let first=all.sort((a,b)=>b.updated-a.updated)[0];siteId=first.id;state=first.data;normalizeState();$('projectName').value=state.project||'';$('drawingName').value=state.drawingName||'';await syncSiteList();refreshPages();loadImage(state.pages[state.activePage]?.image||null);refresh();renderFrontPhotoWorkspace();$('status').textContent=''}catch(e){console.error(e);window.SMETRICSafety?.failed(e);$('status').textContent='';alert('브라우저 저장소를 사용할 수 없습니다. 일반 Safari/Chrome에서 실행해 주세요.')}window.addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(resize).observe(board);resize();refreshPages();refresh();updateUndo()}init();if("serviceWorker" in navigator && location.protocol.startsWith("http")){navigator.serviceWorker.register("./sw.js?v=297",{scope:"./"}).catch(console.warn)}
+document.getElementById('smSurveyQualityButton').onclick=()=>{const ds=state?.defects||[],empty=ds.filter(d=>!Array.isArray(d.photos)||!d.photos.length).length;document.getElementById('smSurveyQualityResult').textContent=`현재 도면 ${state?.pages?.length||0}개 · 결함 ${ds.length}건 · 사진 미첨부 ${empty}건`};async function init(){try{db=await dbOpen();let all=await getSites();if(!all.length){let old=localStorage.getItem('inspection-v1');if(old){try{let o=JSON.parse(old);if(Array.isArray(o.defects)){siteId=uid();state=o;normalizeState();await saveNow()}}catch(e){console.warn(e)}}if(!siteId){siteId=uid();state=blankState();await saveNow()}all=await getSites()}let first=all.sort((a,b)=>b.updated-a.updated)[0];siteId=first.id;state=first.data;normalizeState();$('projectName').value=state.project||'';$('drawingName').value=state.drawingName||'';await syncSiteList();refreshPages();loadImage(state.pages[state.activePage]?.image||null);refresh();renderFrontPhotoWorkspace();$('status').textContent=''}catch(e){console.error(e);window.SMETRICSafety?.failed(e);$('status').textContent='';alert('브라우저 저장소를 사용할 수 없습니다. 일반 Safari/Chrome에서 실행해 주세요.')}window.addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(resize).observe(board);resize();refreshPages();refresh();updateUndo()}init();if("serviceWorker" in navigator && location.protocol.startsWith("http")){navigator.serviceWorker.register("./sw.js?v=298",{scope:"./"}).catch(console.warn)}
 
 /* 현장 스케치: 편집 원본(획 데이터)과 결함 표시용 이미지 분리 */
 const SKW=1600,SKH=1100,skCanvas=$('sketchCanvas'),skCtx=skCanvas.getContext('2d');
@@ -1736,7 +1742,7 @@ function renderFrontPhotoWorkspace(){
 }
 
 
-// v297: photo-only nonstructural album; stored inside existing per-site JSON.
+// v298: photo-only nonstructural album; stored inside existing per-site JSON.
 function renderFrontNonstructural(){
  const root=$('frontNonstructural'),controls=$('frontNonstructuralActions');if(!root||!controls)return;
  normalizeState();const owner=siteId,items=state.albumPhotos.nonstructural;
@@ -2046,7 +2052,7 @@ function init(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
-</script><script id="smetric-v57-survey-undo">(function(){function ready(){const field=document.querySelector('#smFieldGroup .sm-field-actions');const original=document.getElementById('undo');if(!field||!original)return;const proxy=document.createElement('button');proxy.type='button';proxy.className='sm57-undo';proxy.textContent='↶ 실행 취소';proxy.title='마지막 작업 되돌리기';proxy.onclick=()=>original.click();field.appendChild(proxy);const sync=()=>{proxy.disabled=original.disabled;proxy.title=original.title||'마지막 작업 되돌리기'};new MutationObserver(sync).observe(original,{attributes:true,attributeFilter:['disabled','title']});sync()}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready()})();</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=297',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();</script><style id="smetric-v66-update-style">
+</script><script id="smetric-v57-survey-undo">(function(){function ready(){const field=document.querySelector('#smFieldGroup .sm-field-actions');const original=document.getElementById('undo');if(!field||!original)return;const proxy=document.createElement('button');proxy.type='button';proxy.className='sm57-undo';proxy.textContent='↶ 실행 취소';proxy.title='마지막 작업 되돌리기';proxy.onclick=()=>original.click();field.appendChild(proxy);const sync=()=>{proxy.disabled=original.disabled;proxy.title=original.title||'마지막 작업 되돌리기'};new MutationObserver(sync).observe(original,{attributes:true,attributeFilter:['disabled','title']});sync()}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready()})();</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=298',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();</script><style id="smetric-v66-update-style">
 #smetric-v66-update{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(16px);z-index:2147483646;max-width:min(90vw,370px);padding:9px 14px;border-radius:11px;background:rgba(24,47,63,.91);color:#e9fff5;box-shadow:0 6px 24px rgba(0,0,0,.16);font:500 12px/1.5 system-ui,sans-serif;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s,transform .3s}
 #smetric-v66-update.visible{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
@@ -2115,12 +2121,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script defer src="../sarch-quick-nav-v139.js?v=139"></script>
 
 <link rel="stylesheet" href="../sarch-workspace-v142.css?v=143">
-<script defer src="../sarch-defect-status-v157.js?v=297"></script><script defer src="../sarch-repair-xlsx-v172.js?v=189"></script><script defer src="../sarch-repair-exceljs-v190.js?v=255"></script>
+<script defer src="../sarch-defect-status-v157.js?v=298"></script><script defer src="../sarch-repair-xlsx-v172.js?v=189"></script><script defer src="../sarch-repair-exceljs-v190.js?v=255"></script>
 <script defer src="../sarch-transfer-v156.js?v=156"></script>
 <script defer src="../sarch-workspace-v142.js?v=161"></script>
 <link rel="stylesheet" href="../sarch-shell-v145.css?v=147">
 <script defer src="../sarch-shell-v145.js?v=145"></script>
-<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=297"><script defer src="../sarch-theme-v214.js?v=297"></script><link rel="stylesheet" href="../sarch-ink-v233.css"><script src="../sarch-ink-v233.js"></script><script>
+<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=298"><script defer src="../sarch-theme-v214.js?v=298"></script><link rel="stylesheet" href="../sarch-ink-v233.css"><script src="../sarch-ink-v233.js"></script><script>
 (function(){
 function launchSharedSurvey(edit){
  const page=state.pages[state.activePage];
