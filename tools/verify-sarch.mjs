@@ -557,3 +557,6 @@ ok(nested281.includes("if(!supportsNative())return;")&&nested281.includes("bridg
 const survey286=read('survey/index.html'),drawing286=read('drawing/index.html'),ink286=read('sarch-ink-v233.js');
 ok(survey286.includes('let outside=sm286ExteriorExport()')&&survey286.includes('out=sm286ExteriorExport()')&&survey286.includes('src:out[i].image'),'both album output paths share sorted exterior snapshot');
 ok(drawing286.includes('svg.getScreenCTM()')&&drawing286.includes('unbounded:true')&&ink286.includes('limit&&!opt.unbounded'),'CAD ink covers viewport and does not clamp strokes to old drawing bounds');
+
+// v287: strict touch exclusion is local to CAD free drawing; shared field sketch remains configurable.
+ok(read('drawing/index.html').includes('unbounded:true,stylusOnly:true')&&read('sarch-ink-v233.js').split('if(opt.stylusOnly&&e.pointerType==="touch")').length===4,'CAD free drawing blocks touch down, move and up without blocking pen or mouse');
