@@ -574,7 +574,7 @@ ok(survey290.includes('function sm290DeleteLinked(')&&survey290.includes('r.owne
 ok(survey290.includes('delete d.galleryRefs;')&&survey290.includes('galleryRef:sm290Ref(capture?token:null,ownerSite)')&&survey290.includes("galleryRef:null"),'clones do not inherit gallery ownership and front photos track captures');
 
 // v297: only CAD opt-in allows touch navigation while keeping stylus-only editing.
-ok(read('drawing/index.html').includes('stylusOnly:true,touchNavigation:true')&&read('sarch-ink-v233.js').includes('if(!opt.touchNavigation)return;')&&read('sarch-ink-v233.js').includes('if(activePen!==null||drag||draft||!textpanel.hidden)return;')&&read('sarch-ink-v233.js').includes('zoomAt(next.d/prev.d,next.c)'),'two-finger CAD zoom is isolated from ink and active pen');
+ok(read('drawing/index.html').includes('stylusOnly:true,touchNavigation:!sm297WetMode')&&read('drawing/index.html').includes("if(sm297WetMode||e.pointerType!=='touch'||interaction)return;")&&read('sarch-ink-v233.js').includes('if(!opt.touchNavigation)return;')&&read('sarch-ink-v233.js').includes('if(activePen!==null||drag||draft||!textpanel.hidden)return;')&&read('sarch-ink-v233.js').includes('zoomAt(next.d/prev.d,next.c)'),'two-finger CAD zoom is isolated from ink and active pen');
 
 // v297: separate photo-only album and shared photo viewer without changing source photos.
 ok(read('survey/index.html').includes('id="frontNonstructural"')&&read('survey/index.html').includes('state.albumPhotos.nonstructural.push(...added)'),'nonstructural photo collection stored in site album');
@@ -642,3 +642,5 @@ for(const m of ['survey','schmidt','tilt'])ok(read(m+'/index.html').includes('id
  ok(correct(protectedPlan,20).changed===0,'walls adjoining a door opening are protected');
  ok(html.includes("sarch297Source:source.id")&&html.includes("switchSheet(sh.sarch297Source)")&&html.includes("add('DIMENSION',d.a,d.b)"),'correction creates a separate sheet and exports dimension lines');
  }
+
+ok(read('drawing/index.html').includes('id="sm297Wet"')&&read('drawing/index.html').includes("sarch-drawing-wet-lock"),'wet touch lock is available and persists');
