@@ -115,7 +115,7 @@ function open(options){
  settings.innerHTML='<section data-settings="erase"><div class="inksettings-title">지우개 설정<button type="button" data-settingsclose aria-label="닫기">×</button></div><div class="inksettings-row"><button type="button" data-erase-mode="stroke" aria-pressed="true">선 삭제</button><button type="button" data-erase-mode="partial" aria-pressed="false">부분 삭제</button></div><label>지우개 크기 <output data-erase-value>28</output> px</label><input type="range" min="6" max="100" step="2" value="28" data-erase-size aria-label="지우개 크기"><div class="inkpreview"><span data-erase-preview></span></div></section><section data-settings="marker" hidden><div class="inksettings-title">형광펜 설정<button type="button" data-settingsclose aria-label="닫기">×</button></div><label>투명도 <output data-marker-value>66</output>%</label><input type="range" min="0" max="95" value="66" step="1" data-marker-alpha aria-label="형광펜 투명도"><div class="inkmarkerpreview"><span data-marker-preview></span>형광펜 미리보기</div></section>';
  el.append(settings);
  document.body.append(el);const canvas=el.querySelector("canvas"),ctx=canvas.getContext("2d"),stage=el.querySelector(".inkstage"),textpanel=el.querySelector(".inktextpanel"),area=el.querySelector("textarea"),message=el.querySelector(".inkmessage");
- let textAt=null,textIndex=-1;
+ let textAt=null,textIndex=-1,activePen=null;
  function updateSettings(){
   settings.querySelectorAll("[data-erase-mode]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.eraseMode===eraseMode)));
   settings.querySelector("[data-erase-value]").textContent=eraseSize;
@@ -141,7 +141,8 @@ function open(options){
  function transform(){scale=Math.max(.0001,Math.min((cw-20)/world.w,(ch-20)/world.h))*zoom;offset={x:cw/2-(world.x+world.w/2)*scale+pan.x,y:ch/2-(world.y+world.h/2)*scale+pan.y}}
  function draw(){
   transform();ctx.setTransform(canvas.width/cw,0,0,canvas.height/ch,0,0);ctx.fillStyle="#151515";ctx.fillRect(0,0,cw,ch);ctx.translate(offset.x,offset.y);ctx.scale(scale,scale);
-  ctx.save();ctx.beginPath();ctx.rect(world.x,world.y,world.w,world.h);ctx.clip();ctx.fillStyle=dark?"#101010":"#fff";ctx.fillRect(world.x,world.y,world.w,world.h);
+  ctx.save();ctx.fillStyle=dark?"#101010":"#fff";
+  if(opt.unbounded){const x=-offset.x/scale,y=-offset.y/scale,w=cw/scale,h=ch/scale;ctx.fillRect(x,y,w,h);const grid=25,step=Math.max(grid,grid*Math.ceil(8/(grid*scale)));ctx.strokeStyle='#dbe4ed';ctx.lineWidth=1/scale;ctx.beginPath();for(let gx=Math.floor(x/step)*step;gx<x+w;gx+=step){ctx.moveTo(gx,y);ctx.lineTo(gx,y+h)}for(let gy=Math.floor(y/step)*step;gy<y+h;gy+=step){ctx.moveTo(x,gy);ctx.lineTo(x+w,gy)}ctx.stroke()}else{ctx.beginPath();ctx.rect(world.x,world.y,world.w,world.h);ctx.clip();ctx.fillRect(world.x,world.y,world.w,world.h);}
   if(bg)ctx.drawImage(bg,world.x,world.y,world.w,world.h);
   if(guide){ctx.strokeStyle=dark?"#ffffff25":"#00000020";ctx.lineWidth=1/scale;for(let y=world.y+40;y<world.y+world.h;y+=40){ctx.beginPath();ctx.moveTo(world.x,y);ctx.lineTo(world.x+world.w,y);ctx.stroke()}}
   for(const s of strokes)paint(ctx,s,dark&&!bg);if(draft&&draft.tool!=="lasso")paint(ctx,draft,dark&&!bg);
@@ -157,7 +158,7 @@ function open(options){
   el.querySelector("[data-zoom]").textContent=Math.round(zoom*100)+"%";
  }
  function local(e){if(window.SARCHPen283)return SARCHPen283.point(canvas,e,cw,ch);const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*cw/Math.max(1,r.width),y:(e.clientY-r.top)*ch/Math.max(1,r.height)}}
- function pos(e,limit=true){let q=local(e),x=(q.x-offset.x)/scale,y=(q.y-offset.y)/scale;return limit?{x:clamp(x,world.x,world.x+world.w),y:clamp(y,world.y,world.y+world.h)}:{x,y}}
+ function pos(e,limit=true){let q=local(e),x=(q.x-offset.x)/scale,y=(q.y-offset.y)/scale;return limit&&!opt.unbounded?{x:clamp(x,world.x,world.x+world.w),y:clamp(y,world.y,world.y+world.h)}:{x,y}}
  function zoomAt(f,p){if(locked)return;const n=clamp(zoom*f,.5,8),ratio=n/zoom;pan.x=p.x-cw/2-(p.x-cw/2-pan.x)*ratio;pan.y=p.y-ch/2-(p.y-ch/2-pan.y)*ratio;zoom=n;draw()}
  function clearHold(){clearTimeout(hold);hold=0;holdAnchor=null}
  function snapDraft(p){
@@ -191,7 +192,10 @@ function open(options){
  }
  function cancelDraft(){clearHold();draft=null;drag=null}
  function onDown(e){
-  if(!textpanel.hidden||e.button>0)return;settings.hidden=true;e.preventDefault();try{canvas.setPointerCapture(e.pointerId)}catch(_){}
+  if(!textpanel.hidden||e.button>0)return;
+  if(e.pointerType==='touch'&&activePen!==null)return;
+  if(e.pointerType==='pen'){if(activePen!==null&&activePen!==e.pointerId)return;if(touch.size){if(draft)cancelDraft();drag=null;gesture=null;touch.clear();}activePen=e.pointerId;}
+  settings.hidden=true;e.preventDefault();try{canvas.setPointerCapture(e.pointerId)}catch(_){}
   let p=pos(e),l=local(e);
   if(e.pointerType==="touch"){touch.set(e.pointerId,l);if(touch.size===2){if(draft&&!drag?.changed)cancelDraft();let [a,b]=[...touch.values()];gesture={d:dist(a,b),c:{x:(a.x+b.x)/2,y:(a.y+b.y)/2}};return}if(touch.size>2||penOnly&&tool!=="hand"){if(!locked&&penOnly)drag={id:e.pointerId,type:"pan",last:l};return}}
   if(drag||draft)return;
@@ -202,6 +206,7 @@ function open(options){
   draft={tool,color,width,points:[p],id:e.pointerId,...(tool==="marker"?{opacity:markerOpacity}:{})};drag={id:e.pointerId,type:"draw"};draw();
  }
  function onMove(e){
+  if(e.pointerType==='touch'&&activePen!==null)return;
   const l=local(e);
   if(e.pointerType==="touch"&&touch.has(e.pointerId)){touch.set(e.pointerId,l);if(touch.size>=2){if(!locked){const [a,b]=[...touch.values()],d=dist(a,b),c={x:(a.x+b.x)/2,y:(a.y+b.y)/2};if(gesture&&gesture.d>2){pan.x+=c.x-gesture.c.x;pan.y+=c.y-gesture.c.y;zoomAt(d/gesture.d,c)}gesture={d,c}}return}}
   if(!drag||drag.id!==e.pointerId){if(tool==="erase"&&e.pointerType!=="touch"){eraserPoint=pos(e);draw()}return}e.preventDefault();const p=pos(e);
@@ -213,6 +218,8 @@ function open(options){
   if(draft.tool==="pen")arm(p);draw();
  }
  function onUp(e){
+  if(e.pointerType==='touch'&&activePen!==null)return;
+  if(e.pointerType==='pen'&&activePen===e.pointerId)activePen=null;
   if(e.pointerType==="touch"){touch.delete(e.pointerId);if(gesture){if(touch.size<2)gesture=null;return}}
   if(!drag||drag.id!==e.pointerId)return;clearHold();
   if(draft){if(e.type!=="pointercancel"&&(draft.tool==="line"||draft.straight)&&!draft.holdShape)draft.points=[draft.points[0],snapDraft(pos(e))];let s=draft;delete s.id;delete s.holdShape;if(e.type!=="pointercancel"){

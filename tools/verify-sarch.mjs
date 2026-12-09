@@ -552,3 +552,8 @@ ok(apkDownload278.includes('공유 앱 설치</button><a id="sarchDownloadApk" h
 
 const nested281=read("index.html");
 ok(nested281.includes("if(!supportsNative())return;")&&nested281.includes("bridge.list({law:next.law,path:next.path})")&&nested281.includes("res.protocol!==2")&&nested281.includes("path.slice(0,-1)"),"native workspace full folder path and guarded legacy fallback");
+
+// v286: immutable exterior sorting and viewport-preserving CAD ink.
+const survey286=read('survey/index.html'),drawing286=read('drawing/index.html'),ink286=read('sarch-ink-v233.js');
+ok(survey286.includes('let outside=sm286ExteriorExport()')&&survey286.includes('out=sm286ExteriorExport()')&&survey286.includes('src:out[i].image'),'both album output paths share sorted exterior snapshot');
+ok(drawing286.includes('svg.getScreenCTM()')&&drawing286.includes('unbounded:true')&&ink286.includes('limit&&!opt.unbounded'),'CAD ink covers viewport and does not clamp strokes to old drawing bounds');
