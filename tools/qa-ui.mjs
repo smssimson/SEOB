@@ -966,7 +966,9 @@ async function check(mod,width,height){
         selected=fs.id;refresh();const v=document.querySelector('[data-sm299-field="verticalSpacing"]');v.value='150';v.dispatchEvent(new Event('change'));
         const wall=fs.rebarByMember['벽체'].verticalSpacing===150&&!!document.querySelector('[data-sm299-field="horizontalSpacing"]');
         document.getElementById('editMember').value='보';document.getElementById('editMember').dispatchEvent(new Event('change'));
-        const beam=!!document.querySelector('[data-sm299-field="stirrupSpacing"]')&&fs.rebarByMember['벽체'].verticalSpacing===150;
+        fs.rebarByMember['보']={width:300,depth:600,topDia:22,bottomDia:22,stirrupDia:10,beamBasis:'included',topCount:4};
+        const legacyBeam=JSON.stringify(fs.rebarByMember['보']);refresh();
+        const beam=Array.from(document.querySelectorAll('#sm299Measurements [data-sm299-field]')).map(e=>e.dataset.sm299Field).join(',')==='topCount,bottomCount,stirrupSpacing,cover'&&!document.getElementById('sm299FsBeamBasis')&&fs.rebarByMember['벽체'].verticalSpacing===150&&JSON.stringify(fs.rebarByMember['보'])===legacyBeam&&document.querySelector('[data-sm299-field="topCount"]').value==='4';
         const ph=sm299AddTypes(fs,['PH'])[0];const plaster=document.querySelector('[data-sm299-field="plaster"]');plaster.value='12';plaster.dispatchEvent(new Event('change'));
         const depth=document.querySelector('[data-sm299-field="depth"]');depth.value='5';depth.dispatchEvent(new Event('change'));
         const carbon=ph.carbonation.plaster===12&&ph.carbonation.depth===5;
@@ -1188,7 +1190,7 @@ async function checkThemes(width,height){
  await page.locator("#sarchGlobalTheme").waitFor({state:"attached"});
  const chooser=await page.locator("#sarchWorkChooser").isVisible();
  report("home-"+width,"PWA install and Android APK download are separate controls",await page.locator("#sarchInstallShare155").count()===1&&await page.locator("#sarchDownloadApk").getAttribute("href")==="https://github.com/smssimson/SEOB/releases/download/sarch-v229-android-test/SARCH-v229.apk"&&await page.locator("#sarchInstallShare155 + #sarchDownloadApk").count()===1);
- report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v300");
+ report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v301");
  report("home-"+width,"startup chooser visible without splash",chooser&&await page.locator("#sarchSplash141").count()===0);
  await page.locator("#sarchGoReport").click();
  await page.locator("#rpMyboxFacility").waitFor({state:"visible"});
@@ -1306,7 +1308,7 @@ async function checkNativeHome(width,height,path){
   await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
   const visible=await nav.locator("a").evaluateAll(els=>els.length===3&&els.every(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>=40&&r.left>=0&&r.right<=innerWidth&&s.visibility==="visible"}));
   report(id,"APK and PWA install controls excluded from native bundle",await page.locator("#sarchInstallShare155,#sarchDownloadApk").count()===0);
-  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v300");
+  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v301");
   await nav.getByText("현장업무",{exact:true}).tap();
   await page.locator("#sarchFieldView").waitFor({state:"visible"});
   report(id,"field four modules on same native entry",new URL(page.url()).pathname===path&&await page.locator("#sarchFieldView .module").count()===4);
@@ -1346,7 +1348,7 @@ async function checkNativeHome(width,height,path){
   await nav.getByText("업무 선택",{exact:true}).tap();
   await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
   await page.locator("#sarchManualUpdate").tap();
-  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===300));
+  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===301));
   report(id,"native update only, status node preserved",await page.evaluate(()=>!!document.getElementById("sarchUpdateStatus")&&!document.getElementById("sarch-home-update-v282")&&window.SARCHNativeBundle===true));
   await page.screenshot({path:folder+"/"+id+".png"});
  }catch(e){report(id,"native home smoke",false,String(e).slice(0,400))}finally{await context.close()}

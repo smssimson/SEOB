@@ -431,7 +431,7 @@ $('sm289Copy').onclick=sm289Copy;$('sm289Paste').onclick=sm289Paste;
 
 function refreshPages(){normalizeState();let sel=$('pageSelect');sel.innerHTML='';state.pages.forEach((p,i)=>{let o=document.createElement('option');o.value=i;o.textContent=`${i+1}. ${p.name}`;sel.appendChild(o)});sel.value=String(state.activePage);$('sm63Rotate').textContent='⟳ 회전 '+(state.pages[state.activePage]?.rotation||0)+'°';$('pageCounter').textContent=state.pages.length?`${state.activePage+1} / ${state.pages.length} 페이지`:'도면 없음';$('pageLabel').value=state.pages[state.activePage]?.name||'';$('prevPage').disabled=state.activePage<=0;$('nextPage').disabled=state.activePage>=state.pages.length-1;$('sm294CopyPage').disabled=!state.pages[state.activePage]?.image}function switchPage(n){if(n<0||n>=state.pages.length)return;sm289ClearHold();setMode('pin');state.activePage=n;selected=null;preview=null;refreshPages();loadImage(state.pages[n].image);refresh();persist()}$('sm63Rotate').onclick=()=>{const p=state.pages[state.activePage];if(!p)return;p.rotation=((p.rotation||0)+90)%360;refreshPages();draw();persist()};$('prevPage').onclick=()=>switchPage(state.activePage-1);$('nextPage').onclick=()=>switchPage(state.activePage+1);$('pageSelect').onchange=e=>switchPage(Number(e.target.value));$('renamePage').onclick=()=>{let p=state.pages[state.activePage];if(!p)return;p.name=$('pageLabel').value.trim()||`도면 ${state.activePage+1}`;refreshPages();persist()};$('pageLabel').addEventListener('input',()=>{const p=state.pages[state.activePage];if(!p)return;p.name=$('pageLabel').value||`도면 ${state.activePage+1}`;const opt=$('pageSelect').options[state.activePage];if(opt)opt.textContent=`${state.activePage+1}. ${p.name}`;persist()});$('sm46AddBlank').onclick=()=>{snapshot();let index=Math.min(state.activePage+1,state.pages.length);state.pages.splice(index,0,{name:`도면 ${state.pages.length+1}`,image:null});state.defects.forEach(d=>{if(d.pageId>=index)d.pageId++});state.activePage=index;selected=null;refreshPages();loadImage(null);refresh();persist()};function blankState(name='새 현장'){return {project:name,drawingName:'',image:null,pages:[],activePage:0,defects:[],nextId:1,albumPhotos:{outside:[],inside:[]}}}
 
- // v300: duplicate the drawing background only. Existing defect records remain attached to their original pages.
+ // v301: duplicate the drawing background only. Existing defect records remain attached to their original pages.
  function sm294CopyPage(data,index,name){
   const source=data.pages[index];if(!source?.image)return -1;
   const copy={name,image:source.image};
@@ -673,7 +673,7 @@ function sm170PaintRect(g,r,d,toScreen){
  g.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);g.restore();
 }
 
-// v300: long-press a region to expose four resize handles; commit only on pointer release.
+// v301: long-press a region to expose four resize handles; commit only on pointer release.
 let sm296RegionEdit=null;
 function sm296ResizeRect(r,corner,p,width,height,minSize){
  const left=corner.includes('l'),top=corner.includes('t'),ax=left?r.x+r.w:r.x,ay=top?r.y+r.h:r.y;
@@ -1592,7 +1592,7 @@ $('repairCsv').onclick=async()=>{
  finally{button.disabled=false}
 };
 
-document.getElementById('smSurveyQualityButton').onclick=()=>{const ds=state?.defects||[],empty=ds.filter(d=>!Array.isArray(d.photos)||!d.photos.length).length;document.getElementById('smSurveyQualityResult').textContent=`현재 도면 ${state?.pages?.length||0}개 · 결함 ${ds.length}건 · 사진 미첨부 ${empty}건`};async function init(){try{db=await dbOpen();let all=await getSites();if(!all.length){let old=localStorage.getItem('inspection-v1');if(old){try{let o=JSON.parse(old);if(Array.isArray(o.defects)){siteId=uid();state=o;normalizeState();await saveNow()}}catch(e){console.warn(e)}}if(!siteId){siteId=uid();state=blankState();await saveNow()}all=await getSites()}let first=all.sort((a,b)=>b.updated-a.updated)[0];siteId=first.id;state=first.data;normalizeState();$('projectName').value=state.project||'';$('drawingName').value=state.drawingName||'';await syncSiteList();refreshPages();loadImage(state.pages[state.activePage]?.image||null);refresh();renderFrontPhotoWorkspace();$('status').textContent=''}catch(e){console.error(e);window.SMETRICSafety?.failed(e);$('status').textContent='';alert('브라우저 저장소를 사용할 수 없습니다. 일반 Safari/Chrome에서 실행해 주세요.')}window.addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(resize).observe(board);resize();refreshPages();refresh();updateUndo()}init();if("serviceWorker" in navigator && location.protocol.startsWith("http")){navigator.serviceWorker.register("./sw.js?v=300",{scope:"./"}).catch(console.warn)}
+document.getElementById('smSurveyQualityButton').onclick=()=>{const ds=state?.defects||[],empty=ds.filter(d=>!Array.isArray(d.photos)||!d.photos.length).length;document.getElementById('smSurveyQualityResult').textContent=`현재 도면 ${state?.pages?.length||0}개 · 결함 ${ds.length}건 · 사진 미첨부 ${empty}건`};async function init(){try{db=await dbOpen();let all=await getSites();if(!all.length){let old=localStorage.getItem('inspection-v1');if(old){try{let o=JSON.parse(old);if(Array.isArray(o.defects)){siteId=uid();state=o;normalizeState();await saveNow()}}catch(e){console.warn(e)}}if(!siteId){siteId=uid();state=blankState();await saveNow()}all=await getSites()}let first=all.sort((a,b)=>b.updated-a.updated)[0];siteId=first.id;state=first.data;normalizeState();$('projectName').value=state.project||'';$('drawingName').value=state.drawingName||'';await syncSiteList();refreshPages();loadImage(state.pages[state.activePage]?.image||null);refresh();renderFrontPhotoWorkspace();$('status').textContent=''}catch(e){console.error(e);window.SMETRICSafety?.failed(e);$('status').textContent='';alert('브라우저 저장소를 사용할 수 없습니다. 일반 Safari/Chrome에서 실행해 주세요.')}window.addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(resize).observe(board);resize();refreshPages();refresh();updateUndo()}init();if("serviceWorker" in navigator && location.protocol.startsWith("http")){navigator.serviceWorker.register("./sw.js?v=301",{scope:"./"}).catch(console.warn)}
 
 /* 현장 스케치: 편집 원본(획 데이터)과 결함 표시용 이미지 분리 */
 const SKW=1600,SKH=1100,skCanvas=$('sketchCanvas'),skCtx=skCanvas.getContext('2d');
@@ -1742,7 +1742,7 @@ function renderFrontPhotoWorkspace(){
 }
 
 
-// v300: photo-only nonstructural album; stored inside existing per-site JSON.
+// v301: photo-only nonstructural album; stored inside existing per-site JSON.
 function renderFrontNonstructural(){
  const root=$('frontNonstructural'),controls=$('frontNonstructuralActions');if(!root||!controls)return;
  normalizeState();const owner=siteId,items=state.albumPhotos.nonstructural;
@@ -2052,7 +2052,7 @@ function init(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
-</script><script id="smetric-v57-survey-undo">(function(){function ready(){const field=document.querySelector('#smFieldGroup .sm-field-actions');const original=document.getElementById('undo');if(!field||!original)return;const proxy=document.createElement('button');proxy.type='button';proxy.className='sm57-undo';proxy.textContent='↶ 실행 취소';proxy.title='마지막 작업 되돌리기';proxy.onclick=()=>original.click();field.appendChild(proxy);const sync=()=>{proxy.disabled=original.disabled;proxy.title=original.title||'마지막 작업 되돌리기'};new MutationObserver(sync).observe(original,{attributes:true,attributeFilter:['disabled','title']});sync()}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready()})();</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=300',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();</script><style id="smetric-v66-update-style">
+</script><script id="smetric-v57-survey-undo">(function(){function ready(){const field=document.querySelector('#smFieldGroup .sm-field-actions');const original=document.getElementById('undo');if(!field||!original)return;const proxy=document.createElement('button');proxy.type='button';proxy.className='sm57-undo';proxy.textContent='↶ 실행 취소';proxy.title='마지막 작업 되돌리기';proxy.onclick=()=>original.click();field.appendChild(proxy);const sync=()=>{proxy.disabled=original.disabled;proxy.title=original.title||'마지막 작업 되돌리기'};new MutationObserver(sync).observe(original,{attributes:true,attributeFilter:['disabled','title']});sync()}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready()})();</script><script id="smetric-offline-v60">(function(){if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;window.addEventListener('load',async()=>{try{await navigator.serviceWorker.register('/SEOB/seob-sw.js?v=301',{scope:'/SEOB/'});}catch(e){console.warn('SMETRIC offline setup:',e)}})})();</script><style id="smetric-v66-update-style">
 #smetric-v66-update{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(16px);z-index:2147483646;max-width:min(90vw,370px);padding:9px 14px;border-radius:11px;background:rgba(24,47,63,.91);color:#e9fff5;box-shadow:0 6px 24px rgba(0,0,0,.16);font:500 12px/1.5 system-ui,sans-serif;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s,transform .3s}
 #smetric-v66-update.visible{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
@@ -2121,12 +2121,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script defer src="../sarch-quick-nav-v139.js?v=139"></script>
 
 <link rel="stylesheet" href="../sarch-workspace-v142.css?v=143">
-<script defer src="../sarch-defect-status-v157.js?v=300"></script><script defer src="../sarch-repair-xlsx-v172.js?v=189"></script><script defer src="../sarch-repair-exceljs-v190.js?v=255"></script>
+<script defer src="../sarch-defect-status-v157.js?v=301"></script><script defer src="../sarch-repair-xlsx-v172.js?v=189"></script><script defer src="../sarch-repair-exceljs-v190.js?v=255"></script>
 <script defer src="../sarch-transfer-v156.js?v=156"></script>
 <script defer src="../sarch-workspace-v142.js?v=161"></script>
 <link rel="stylesheet" href="../sarch-shell-v145.css?v=147">
 <script defer src="../sarch-shell-v145.js?v=145"></script>
-<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=300"><script defer src="../sarch-theme-v214.js?v=300"></script><link rel="stylesheet" href="../sarch-ink-v233.css"><script src="../sarch-ink-v233.js"></script><script>
+<link rel="stylesheet" href="../sarch-brand-v196.css"><link rel="stylesheet" href="../sarch-fandom-v198.css"><link rel="stylesheet" href="../sarch-global-theme-v206.css?v=246"><script defer src="../sarch-global-theme-v217.js?v=244"></script><link rel="stylesheet" href="../sarch-theme-v214.css?v=301"><script defer src="../sarch-theme-v214.js?v=301"></script><link rel="stylesheet" href="../sarch-ink-v233.css"><script src="../sarch-ink-v233.js"></script><script>
 (function(){
 function launchSharedSurvey(edit){
  const page=state.pages[state.activePage];
