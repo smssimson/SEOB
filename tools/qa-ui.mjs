@@ -725,6 +725,16 @@ async function check(mod,width,height){
       report(id,"joined rectangle regions draw L-shaped exterior without deleting source defects",
         regionFeature.joined&&regionFeature.sourceIntact&&regionFeature.segments>=6&&regionFeature.oneLabel,
         JSON.stringify(regionFeature));
+      const regionRing304=await page.evaluate(()=>{
+        const bands=[{x:20,y:20,w:160,h:20},{x:160,y:20,w:20,h:120},{x:20,y:120,w:160,h:20},{x:20,y:20,w:20,h:120}];
+        const ds=bands.map((r,i)=>({id:8000+i,pageId:state.activePage,mergeGroupId:'qa-ring',mergeMasterId:8001,point:{x:r.x+r.w/2,y:r.y+r.h/2},regions:[r],types:['비구조체 누수흔적'],photos:['p'+i]}));
+        const before=JSON.stringify(ds),make=()=>{const result={circles:[],text:[],lines:[],strokes:0};return {result,save(){},restore(){},beginPath(){},moveTo(x,y){this.a=[x,y]},lineTo(x,y){result.lines.push([...this.a,x,y]);this.a=[x,y]},closePath(){},stroke(){result.strokes++},fill(){},arc(x,y){result.circles.push([x,y])},strokeRect(){},measureText(t){return {width:t.length*8}},fillText(t){result.text.push(String(t))}}};
+        const off=make();sm192RenderMarks(off,ds,img,false);
+        const on=make(),labels=sm192RenderMarks(on,ds,img,true);
+        const mixed=ds.map((d,i)=>i===3?{...d,regions:[]}:d),legacy=make();sm192RenderMarks(legacy,mixed,img,false);
+        return {ring:sm304RegionEdges(ds).length===8,oneMarkerOff:off.result.circles.length===1&&off.result.lines.length===8,oneMarkerOn:on.result.circles.length===1&&labels.length===1&&labels[0].id===8001&&on.result.lines.length===10,mixedUnchanged:legacy.result.circles.length===4,sourceIntact:before===JSON.stringify(ds)};
+      });
+      report(id,"merged rectangle ring keeps inner hole, removes seams, and shows one representative in both label modes",Object.values(regionRing304).every(Boolean),JSON.stringify(regionRing304));
       const regionResize=await page.evaluate(()=>{
         const old=state,oldSelection=selected,oldEdit=sm296RegionEdit,oldMode=mode,oldUndo=undoStack.slice(),oldPersist=persist;
         try{
@@ -1195,7 +1205,7 @@ async function checkThemes(width,height){
  await page.locator("#sarchGlobalTheme").waitFor({state:"attached"});
  const chooser=await page.locator("#sarchWorkChooser").isVisible();
  report("home-"+width,"PWA install and Android APK download are separate controls",await page.locator("#sarchInstallShare155").count()===1&&await page.locator("#sarchDownloadApk").getAttribute("href")==="https://github.com/smssimson/SEOB/releases/download/sarch-v229-android-test/SARCH-v229.apk"&&await page.locator("#sarchInstallShare155 + #sarchDownloadApk").count()===1);
- report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v303");
+ report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v304");
  report("home-"+width,"startup chooser visible without splash",chooser&&await page.locator("#sarchSplash141").count()===0);
  await page.locator("#sarchGoReport").click();
  await page.locator("#rpMyboxFacility").waitFor({state:"visible"});
@@ -1313,7 +1323,7 @@ async function checkNativeHome(width,height,path){
   await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
   const visible=await nav.locator("a").evaluateAll(els=>els.length===3&&els.every(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>=40&&r.left>=0&&r.right<=innerWidth&&s.visibility==="visible"}));
   report(id,"APK and PWA install controls excluded from native bundle",await page.locator("#sarchInstallShare155,#sarchDownloadApk").count()===0);
-  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v303");
+  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v304");
   await nav.getByText("현장업무",{exact:true}).tap();
   await page.locator("#sarchFieldView").waitFor({state:"visible"});
   report(id,"field four modules on same native entry",new URL(page.url()).pathname===path&&await page.locator("#sarchFieldView .module").count()===4);
@@ -1353,7 +1363,7 @@ async function checkNativeHome(width,height,path){
   await nav.getByText("업무 선택",{exact:true}).tap();
   await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
   await page.locator("#sarchManualUpdate").tap();
-  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===303));
+  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===304));
   report(id,"native update only, status node preserved",await page.evaluate(()=>!!document.getElementById("sarchUpdateStatus")&&!document.getElementById("sarch-home-update-v282")&&window.SARCHNativeBundle===true));
   await page.screenshot({path:folder+"/"+id+".png"});
  }catch(e){report(id,"native home smoke",false,String(e).slice(0,400))}finally{await context.close()}
