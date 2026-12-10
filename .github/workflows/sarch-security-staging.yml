@@ -1,0 +1,41 @@
+name: SARCH protected distribution staging
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/prepare-runtime-site.py'
+      - 'security-staging/**'
+      - '.github/workflows/sarch-security-staging.yml'
+permissions:
+  contents: read
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build isolated runtime directory
+        run: python3 tools/prepare-runtime-site.py . "${RUNNER_TEMP}/sarch-secure/SEOB"
+      - name: Validate staging configuration and non-public default
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          c=json.loads(Path('security-staging/wrangler.jsonc').read_text())
+          assert c['workers_dev'] is False and c['preview_urls'] is False
+          assert c['name']=='sarch-secure' and 'routes' not in c
+          assert c['upload_source_maps'] is False
+          print('No public staging routes configured; no cloud deployment performed.')
+          PY
+      - name: Prepare and validate existing Android update format from filtered files
+        run: |
+          python3 tools/native-web-bundle.py "${RUNNER_TEMP}/sarch-secure/SEOB" "${RUNNER_TEMP}/sarch-native" "${RUNNER_TEMP}/sarch-native-feed"
+          python3 - <<'PY'
+          import os, pathlib, zipfile, json
+          d=pathlib.Path(os.environ['RUNNER_TEMP'])/'sarch-native-feed'
+          m=json.loads((d/'manifest.json').read_text())
+          with zipfile.ZipFile(d/m['file']) as z:
+              names=z.namelist()
+              assert 'SEOB/index.html' in names
+              assert not any(n.endswith('.map') or '/tools/' in n or '/cloud-server/' in n for n in names)
+          print('Existing Android update package structure preserved.')
+          PY
