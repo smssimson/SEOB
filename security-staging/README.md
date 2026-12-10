@@ -1,12 +1,11 @@
 # S:ARCH protected distribution staging
 This is an isolated migration candidate, not the production MYBOX Worker.
-No live routes are declared. workers_dev and preview_urls are disabled intentionally.
+The isolated sarch-secure workers.dev hostname is enabled for the owner-confirmed Worker-level Access policy (all traffic). Preview URLs remain disabled. No custom routes are declared.
 Build from repository root:
 ```
 python3 tools/prepare-runtime-site.py . security-staging/dist/SEOB
 ```
-The static candidate keeps /SEOB/ paths. Before enabling ANY hostname,
-configure Cloudflare Access on the separate Worker, with an approved-user allow policy.
+The static candidate keeps /SEOB/ paths. Owner screenshots confirmed the empty Worker requires login and permits the authorized owner. Recheck all-traffic Access before and after every first deployment. Configure the Workers Builds root as security-staging, build command as python3 ../tools/prepare-runtime-site.py .. dist/SEOB, and deployment as npx wrangler deploy --config wrangler.jsonc. Disable non-production builds.
 Do not enable a public bypass, anonymous preview, or a service token embedded in client code.
 Test unauthenticated denial on every hostname and representative asset URL,
 then verify approved-user access and four-module behavior.

@@ -15,16 +15,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build isolated runtime directory
         run: python3 tools/prepare-runtime-site.py . "${RUNNER_TEMP}/sarch-secure/SEOB"
-      - name: Validate staging configuration and non-public default
+      - name: Validate isolated deployment target and disabled previews
         run: |
           python3 - <<'PY'
           import json
           from pathlib import Path
           c=json.loads(Path('security-staging/wrangler.jsonc').read_text())
-          assert c['workers_dev'] is False and c['preview_urls'] is False
+          assert c['workers_dev'] is True and c['preview_urls'] is False
           assert c['name']=='sarch-secure' and 'routes' not in c
           assert c['upload_source_maps'] is False
-          print('No public staging routes configured; no cloud deployment performed.')
+          print('Only the isolated workers.dev hostname is configured; live Access must be verified separately. No cloud deployment performed.')
           PY
       - name: Prepare and validate existing Android update format from filtered files
         run: |
