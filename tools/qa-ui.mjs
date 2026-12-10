@@ -88,6 +88,26 @@ async function check(mod,width,height){
         return {locked,touchIgnored,pinchIn,pinchOut,noInkAfterPinch,lockRespected,penProtected,zoomed,penAndMouseOnly:saved?.length===2,closed:!document.getElementById("sarchInk231")};
       });
       report(id,"free drawing pinch zoom, no touch ink, lock and pen/mouse protection",Object.values(pencil).every(Boolean),JSON.stringify(pencil));
+      const cadAuto305=await page.evaluate(()=>{
+        const old={paths,history:history.slice(),selected,tool},storageKey=smDrawSiteId?DRAW_SITE_PREFIX+smDrawSiteId:'smetric-drawing-autosave-v5';
+        const savedInk=()=>{const data=JSON.parse(localStorage.getItem(storageKey));return data.sheets.find(s=>s.id===sheetId).paths.filter(p=>p.sarchInk)};
+        let root;
+        try{
+          paths=paths.filter(p=>!p.sarchInk);const before=JSON.stringify(paths);autosave();document.getElementById('modeFree').click();
+          root=document.getElementById('sarchInk231');if(!root)return {opened:false};
+          const c=root.querySelector('canvas'),r=c.getBoundingClientRect(),x=r.left+r.width/2-50,y=r.top+r.height/2-40;
+          const fire=(type,id,dx,dy)=>c.dispatchEvent(new PointerEvent(type,{pointerType:'pen',pointerId:id,clientX:x+dx,clientY:y+dy,bubbles:true,cancelable:true,button:0,buttons:type==='pointerup'?0:1}));
+          const stroke=(id,dy)=>{fire('pointerdown',id,0,dy);fire('pointermove',id,40,dy);fire('pointerup',id,70,dy)};
+          stroke(61,0);const first=savedInk().length===1&&!!document.getElementById('sarchInk231');
+          stroke(62,65);const second=savedInk().length===2;
+          root.querySelector('[data-ink="erase"]').click();fire('pointerdown',63,20,0);fire('pointerup',63,20,0);const erased=savedInk().length===1;
+          root.querySelector('[data-ink="undo"]').click();const undoSaved=savedInk().length===2;
+          root.querySelector('[data-ink="redo"]').click();const redoSaved=savedInk().length===1;
+          root.querySelector('[data-ink="close"]').click();const closed=!document.getElementById('sarchInk231')&&savedInk().length===1;
+          return {first,second,erased,undoSaved,redoSaved,closed,baseIntact:JSON.stringify(paths.filter(p=>!p.sarchInk))===before};
+        }finally{document.querySelector('#sarchInk231 [data-ink="close"]')?.click();paths=old.paths;history=old.history;selected=old.selected;mode(old.tool);autosave();render()}
+      });
+      report(id,"CAD free drawing automatically saves strokes, erasures, undo and redo before manual save",Object.values(cadAuto305).every(Boolean),JSON.stringify(cadAuto305));
       const markerHold=await page.evaluate(async()=>{
         let saved=null;window.SARCHInk231.open({title:"QA 형광펜",stylusOnly:true,unbounded:true,onSave:s=>{saved=s;return true}});
         const root=document.getElementById("sarchInk231"),c=root.querySelector("canvas"),r=c.getBoundingClientRect(),x=r.left+r.width/2-60,y=r.top+r.height/2-60;
@@ -1205,7 +1225,7 @@ async function checkThemes(width,height){
  await page.locator("#sarchGlobalTheme").waitFor({state:"attached"});
  const chooser=await page.locator("#sarchWorkChooser").isVisible();
  report("home-"+width,"PWA install and Android APK download are separate controls",await page.locator("#sarchInstallShare155").count()===1&&await page.locator("#sarchDownloadApk").getAttribute("href")==="https://github.com/smssimson/SEOB/releases/download/sarch-v229-android-test/SARCH-v229.apk"&&await page.locator("#sarchInstallShare155 + #sarchDownloadApk").count()===1);
- report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v304");
+ report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v305");
  report("home-"+width,"startup chooser visible without splash",chooser&&await page.locator("#sarchSplash141").count()===0);
  await page.locator("#sarchGoReport").click();
  await page.locator("#rpMyboxFacility").waitFor({state:"visible"});
@@ -1323,7 +1343,7 @@ async function checkNativeHome(width,height,path){
   await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
   const visible=await nav.locator("a").evaluateAll(els=>els.length===3&&els.every(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>=40&&r.left>=0&&r.right<=innerWidth&&s.visibility==="visible"}));
   report(id,"APK and PWA install controls excluded from native bundle",await page.locator("#sarchInstallShare155,#sarchDownloadApk").count()===0);
-  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v304");
+  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v305");
   await nav.getByText("현장업무",{exact:true}).tap();
   await page.locator("#sarchFieldView").waitFor({state:"visible"});
   report(id,"field four modules on same native entry",new URL(page.url()).pathname===path&&await page.locator("#sarchFieldView .module").count()===4);
@@ -1363,7 +1383,7 @@ async function checkNativeHome(width,height,path){
   await nav.getByText("업무 선택",{exact:true}).tap();
   await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
   await page.locator("#sarchManualUpdate").tap();
-  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===304));
+  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===305));
   report(id,"native update only, status node preserved",await page.evaluate(()=>!!document.getElementById("sarchUpdateStatus")&&!document.getElementById("sarch-home-update-v282")&&window.SARCHNativeBundle===true));
   await page.screenshot({path:folder+"/"+id+".png"});
  }catch(e){report(id,"native home smoke",false,String(e).slice(0,400))}finally{await context.close()}

@@ -138,6 +138,9 @@ function open(options){
  settings.querySelector("[data-erase-size]").addEventListener("input",e=>{eraseSize=Number(e.target.value);updateSettings();draw()});
  settings.querySelector("[data-marker-alpha]").addEventListener("input",e=>{markerOpacity=1-Number(e.target.value)/100;updateSettings()});
  function note(t){message.textContent=t;clearTimeout(msgTimer);msgTimer=setTimeout(()=>message.textContent="",2600)}
+ // v305: opt-in synchronous persistence after committed edits, without closing the editor.
+ function flushAuto(){if(typeof opt.onAutoSave!=="function")return true;const current=JSON.stringify(strokes);if(current===original)return true;try{if(opt.onAutoSave(clone(strokes))!==true)throw Error("저장 공간 또는 현재 도면을 확인하세요.");original=current;el.querySelector('[data-ink="save"]').title="자동 저장 완료 · 누르면 닫기";return true}catch(e){el.querySelector('[data-ink="save"]').title="자동 저장 실패 · 다시 저장";note("자동 저장 실패: "+String(e.message||e));return false}}
+ function flushHidden(){if(document.visibilityState==='hidden')flushAuto()}
  function checkpoint(){undo.push(clone(strokes));if(undo.length>70)undo.shift();redo=[]}
  function restore(from,to){if(!from.length)return;to.push(clone(strokes));strokes=from.pop();selected.clear();draw()}
  function size(){const r=window.SARCHPen283?SARCHPen283.rect(canvas):canvas.getBoundingClientRect();cw=Math.max(1,r.width);ch=Math.max(1,r.height);dpr=Math.min(window.devicePixelRatio||1,3);canvas.width=Math.round(cw*dpr);canvas.height=Math.round(ch*dpr);draw()}
@@ -183,7 +186,7 @@ function open(options){
  }
  function startText(p,i=-1){textAt=p;textIndex=i;area.value=i>=0?strokes[i].text||"":"";if(i>=0)format={...format,...strokes[i].format};textpanel.hidden=false;area.focus()}
  function closeText(){textpanel.hidden=true;textAt=null;textIndex=-1;area.blur()}
- function applyText(){if(!textAt)return;let t=area.value;if(t.trim()){checkpoint();let s={tool:"text",points:[textAt],text:t,color,width,format:clone(format)};if(textIndex>=0)strokes[textIndex]=s;else strokes.push(s)}closeText();draw()}
+ function applyText(){if(!textAt)return;let t=area.value;if(t.trim()){checkpoint();let s={tool:"text",points:[textAt],text:t,color,width,format:clone(format)};if(textIndex>=0)strokes[textIndex]=s;else strokes.push(s)}closeText();flushAuto();draw()}
  function eraseAt(p){
   const r=eraseSize/2/scale,prev=drag.last||p,n=Math.max(1,Math.ceil(dist(prev,p)/Math.max(r*.6,.2)));
   let next=strokes;for(let i=1;i<=n;i++){const q={x:prev.x+(p.x-prev.x)*i/n,y:prev.y+(p.y-prev.y)*i/n};
@@ -254,13 +257,13 @@ function open(options){
   if(draft){if(e.type!=="pointercancel"&&(draft.tool==="line"||draft.straight)&&!draft.holdShape)draft.points=[draft.points[0],snapDraft(pos(e))];let s=draft;delete s.id;delete s.holdShape;if(e.type!=="pointercancel"){
     if(s.tool==="lasso"){let poly=points(s);selected.clear();if(poly.length>2){strokes.forEach((v,i)=>{const b=bounds(v);if(b&&(geometry(v).some(p=>inside(p,poly))||inside({x:(b.x+b.r)/2,y:(b.y+b.b)/2},poly)))selected.add(i)})}else{for(let i=strokes.length-1;i>=0;i--)if(hit(strokes[i],poly[0],12/scale)){selected.add(i);break}}if(selected.size)note(selected.size+"개 선택 · 드래그하여 이동")}
     else{checkpoint();strokes.push(auto&&["pen","marker"].includes(s.tool)?recognizeStyled(s):s)}
-  }}draft=null;drag=null;eraserPoint=null;draw();
+  }}draft=null;drag=null;eraserPoint=null;flushAuto();draw();
  }
  function modifyFormat(k){if(["bold","italic","underline","strike"].includes(k))format[k]=!format[k];else if(["check","bullet","number"].includes(k))format.list=format.list===k?"":k;else if(["left","center","right"].includes(k))format.align=k;else if(k==="indent")format.indent=(format.indent+1)%4;const ids=[...selected].filter(i=>strokes[i]?.tool==="text");if(ids.length){checkpoint();ids.forEach(i=>strokes[i].format=clone(format))}draw()}
  function styleSelected(){if(!selected.size)return;checkpoint();for(const i of selected){if(strokes[i]){strokes[i].color=color;strokes[i].width=width}}}
- function close(saved){if(closed)return;if(!saved&&JSON.stringify(strokes)!==original&&!confirm("저장하지 않은 드로잉을 닫을까요?"))return;closed=true;clearHold();clearTimeout(msgTimer);ro?.disconnect();window.removeEventListener("resize",size);document.removeEventListener("keydown",keys,true);document.body.style.overflow=oldOverflow;el.remove();active=null;prevFocus?.focus?.()}
+ function close(saved){if(closed)return;if(!saved&&!flushAuto())return;if(!saved&&JSON.stringify(strokes)!==original&&!confirm("저장하지 않은 드로잉을 닫을까요?"))return;closed=true;clearHold();clearTimeout(msgTimer);ro?.disconnect();window.removeEventListener("resize",size);window.removeEventListener("pagehide",flushAuto);document.removeEventListener("visibilitychange",flushHidden);document.removeEventListener("keydown",keys,true);document.body.style.overflow=oldOverflow;el.remove();active=null;prevFocus?.focus?.()}
  let saving=false;
- async function save(){if(saving)return;saving=true;try{if(await opt.onSave?.(clone(strokes))===false)return;close(true)}catch(e){note("저장 실패: "+String(e.message||e));console.error(e)}finally{saving=false}}
+ async function save(){if(saving)return;saving=true;try{if(typeof opt.onAutoSave==='function'){if(!flushAuto())return}else if(await opt.onSave?.(clone(strokes))===false)return;close(true)}catch(e){note("저장 실패: "+String(e.message||e));console.error(e)}finally{saving=false}}
  function act(k){
   if((k==="marker"||k==="erase")&&tool===k){toggleSettings(k);return}
   settings.hidden=true;
@@ -277,17 +280,18 @@ function open(options){
   else if(k==="edittext"&&selected.size===1){let i=[...selected][0],s=strokes[i];if(s?.tool==="text")startText(s.points[0],i)}
   else if(["check","bullet","number","bold","italic","underline","strike","left","center","right","indent"].includes(k))modifyFormat(k);
   else if(k==="save")save();else if(k==="close")close(false);
-  if(!closed)draw();
+  if(!closed){flushAuto();draw()}
  }
  function keys(e){if(closed||!textpanel.hidden||["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName))return;if(e.key==="Escape"){e.preventDefault();close(false)}else if((e.ctrlKey||e.metaKey)&&["z","y"].includes(e.key.toLowerCase())){e.preventDefault();act(e.key.toLowerCase()==="y"||e.shiftKey?"redo":"undo")}else if(e.key==="Delete"&&selected.size){e.preventDefault();act("delete")}}
- el.addEventListener("click",e=>{const b=e.target.closest("[data-ink]");if(b)act(b.dataset.ink);const c=e.target.closest("[data-color]");if(c){color=c.dataset.color;el.querySelector("[data-colorpicker]").value=color;styleSelected();updateSettings();draw()}});
- el.querySelector("[data-colorpicker]").addEventListener("change",e=>{color=e.target.value;styleSelected();updateSettings();draw()});
- el.querySelector("[data-width]").addEventListener("input",e=>width=Number(e.target.value));el.querySelector("[data-width]").addEventListener("change",()=>{styleSelected();draw()});
- el.querySelector("[data-fontsize]").addEventListener("change",e=>{format.size=Number(e.target.value);const ids=[...selected].filter(i=>strokes[i]?.tool==="text");if(ids.length){checkpoint();ids.forEach(i=>strokes[i].format=clone(format))}draw()});
+ el.addEventListener("click",e=>{const b=e.target.closest("[data-ink]");if(b)act(b.dataset.ink);const c=e.target.closest("[data-color]");if(c){color=c.dataset.color;el.querySelector("[data-colorpicker]").value=color;styleSelected();updateSettings();flushAuto();draw()}});
+ el.querySelector("[data-colorpicker]").addEventListener("change",e=>{color=e.target.value;styleSelected();updateSettings();flushAuto();draw()});
+ el.querySelector("[data-width]").addEventListener("input",e=>width=Number(e.target.value));el.querySelector("[data-width]").addEventListener("change",()=>{styleSelected();flushAuto();draw()});
+ el.querySelector("[data-fontsize]").addEventListener("change",e=>{format.size=Number(e.target.value);const ids=[...selected].filter(i=>strokes[i]?.tool==="text");if(ids.length){checkpoint();ids.forEach(i=>strokes[i].format=clone(format))}flushAuto();draw()});
  el.querySelector("[data-textok]").onclick=applyText;el.querySelector("[data-textcancel]").onclick=closeText;
  canvas.addEventListener("pointerdown",onDown);canvas.addEventListener("pointermove",onMove);canvas.addEventListener("pointerup",onUp);canvas.addEventListener("pointercancel",onUp);canvas.addEventListener("lostpointercapture",e=>{if(opt.stylusOnly&&opt.touchNavigation&&e.pointerType==="touch")cadTouch(e,"up")});canvas.addEventListener("pointerleave",()=>{if(!drag){eraserPoint=null;draw()}});canvas.addEventListener("wheel",e=>{e.preventDefault();zoomAt(e.deltaY<0?1.12:.89,local(e))},{passive:false});document.addEventListener("keydown",keys,true);
  if(opt.background){const img=new Image();img.onload=()=>{if(!closed){bg=img;draw()}};img.src=opt.background}
  window.addEventListener("resize",size);if(window.ResizeObserver){ro=new ResizeObserver(size);ro.observe(stage)}
+ if(typeof opt.onAutoSave==="function"){el.querySelector('[data-ink="save"]').title="자동 저장 ON · 누르면 닫기";window.addEventListener("pagehide",flushAuto);document.addEventListener("visibilitychange",flushHidden)}
  active={close};size();return true;
 }
 function image(strokes,w=1600,h=1100){const c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");g.fillStyle="white";g.fillRect(0,0,w,h);for(const s of strokes)paint(g,s,false);return c.toDataURL("image/png")}
