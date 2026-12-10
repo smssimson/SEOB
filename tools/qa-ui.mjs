@@ -946,6 +946,29 @@ async function check(mod,width,height){
   }
 
   if(mod==="schmidt"&&width===1280){
+    const equipmentEdit299=await page.evaluate(async()=>{
+      const old={site,sites,selected,expandedGroup,save,undoStack:undoStack.slice(),img,mode,sm299Edit};
+      try{
+        save=()=>{};site={id:'qa299',name:'QA',active:0,pages:[{id:'p',name:'지상1층',image:null}],marks:[]};sites=[site];img=null;
+        const sh={id:'sh',groupId:'g',pageId:'p',type:'SH',x:400,y:400,boxW:100,boxH:80,member:'벽체',angle:0,memo:'기존',photos:['data:image/png;base64,AA=='],reboundMean:42};
+        const fs={...sh,id:'fs',type:'FS',photos:[],memo:''};site.marks=[sh,fs];selected=fs.id;expandedGroup='g';syncUI();draw();
+        const before=JSON.stringify(sh);const add=sm299AddTypes(fs,['MB','FS']);
+        const kept=add.length===1&&add[0].type==='MB'&&site.marks.length===3&&JSON.stringify(sh)===before;
+        const group=groupAt(fs),moved=sm299ApplyGeometry(group,{x:300,y:320,w:120,h:90})&&group.every(m=>m.x===360&&m.y===365&&m.boxW===120);
+        selected=fs.id;refresh();const v=document.querySelector('[data-sm299-field="verticalSpacing"]');v.value='150';v.dispatchEvent(new Event('change'));
+        const wall=fs.rebarByMember['벽체'].verticalSpacing===150&&!!document.querySelector('[data-sm299-field="horizontalSpacing"]');
+        document.getElementById('editMember').value='보';document.getElementById('editMember').dispatchEvent(new Event('change'));
+        const beam=!!document.querySelector('[data-sm299-field="stirrupSpacing"]')&&fs.rebarByMember['벽체'].verticalSpacing===150;
+        const ph=sm299AddTypes(fs,['PH'])[0];const plaster=document.querySelector('[data-sm299-field="plaster"]');plaster.value='12';plaster.dispatchEvent(new Event('change'));
+        const depth=document.querySelector('[data-sm299-field="depth"]');depth.value='5';depth.dispatchEvent(new Event('change'));
+        const carbon=ph.carbonation.plaster===12&&ph.carbonation.depth===5;
+        const c=document.createElement('canvas');c.width=20;c.height=20;const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+        const gallery=await sm299ImportGallery([new File([blob],'qa.png',{type:'image/png'})],{site,page:'p',id:ph.id,session:null});
+        return {kept,moved,wall,beam,carbon,gallery:gallery&&ph.photos.length===1&&sh.photos.length===1};
+      }finally{site=old.site;sites=old.sites;selected=old.selected;expandedGroup=old.expandedGroup;save=old.save;img=old.img;mode=old.mode;sm299Edit=old.sm299Edit;undoStack.splice(0,undoStack.length,...old.undoStack);syncUI();draw()}
+    });
+    report(id,"equipment additive types, group geometry, member measurements and gallery import",Object.values(equipmentEdit299).every(Boolean),JSON.stringify(equipmentEdit299));
+
     const cameraResult=await page.evaluate(async()=>{
       const previous={marks:site.marks,selected,expandedGroup,undo:undoStack.slice(),auto:document.getElementById("autoCamera").checked,checks:["SH","PH","FS","MB"].map(t=>document.getElementById("ck"+t).checked)};
       const md=navigator.mediaDevices,oldGet=md.getUserMedia,video=document.getElementById("cameraVideo"),oldPlay=video.play;
@@ -1157,7 +1180,7 @@ async function checkThemes(width,height){
  await page.locator("#sarchGlobalTheme").waitFor({state:"attached"});
  const chooser=await page.locator("#sarchWorkChooser").isVisible();
  report("home-"+width,"PWA install and Android APK download are separate controls",await page.locator("#sarchInstallShare155").count()===1&&await page.locator("#sarchDownloadApk").getAttribute("href")==="https://github.com/smssimson/SEOB/releases/download/sarch-v229-android-test/SARCH-v229.apk"&&await page.locator("#sarchInstallShare155 + #sarchDownloadApk").count()===1);
- report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v298");
+ report("home-"+width,"persistent work navigation and manual update on tablet",await page.locator("#sarchHomeNav").isVisible()&&await page.locator("#sarchManualUpdate").isVisible()&&await page.locator("#sarchHomeVersion").textContent()==="v299");
  report("home-"+width,"startup chooser visible without splash",chooser&&await page.locator("#sarchSplash141").count()===0);
  await page.locator("#sarchGoReport").click();
  await page.locator("#rpMyboxFacility").waitFor({state:"visible"});
@@ -1275,7 +1298,7 @@ async function checkNativeHome(width,height,path){
   await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
   const visible=await nav.locator("a").evaluateAll(els=>els.length===3&&els.every(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>=40&&r.left>=0&&r.right<=innerWidth&&s.visibility==="visible"}));
   report(id,"APK and PWA install controls excluded from native bundle",await page.locator("#sarchInstallShare155,#sarchDownloadApk").count()===0);
-  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v298");
+  report(id,"three visible touch navigation buttons",visible&&await page.locator("#sarchHomeVersion").textContent()==="v299");
   await nav.getByText("현장업무",{exact:true}).tap();
   await page.locator("#sarchFieldView").waitFor({state:"visible"});
   report(id,"field four modules on same native entry",new URL(page.url()).pathname===path&&await page.locator("#sarchFieldView .module").count()===4);
@@ -1315,7 +1338,7 @@ async function checkNativeHome(width,height,path){
   await nav.getByText("업무 선택",{exact:true}).tap();
   await page.locator("#sarchWorkChooser").waitFor({state:"visible"});
   await page.locator("#sarchManualUpdate").tap();
-  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===298));
+  await page.waitForFunction(()=>window.__nativeChecks.some(x=>x[0]==="check"&&x[1]===299));
   report(id,"native update only, status node preserved",await page.evaluate(()=>!!document.getElementById("sarchUpdateStatus")&&!document.getElementById("sarch-home-update-v282")&&window.SARCHNativeBundle===true));
   await page.screenshot({path:folder+"/"+id+".png"});
  }catch(e){report(id,"native home smoke",false,String(e).slice(0,400))}finally{await context.close()}
