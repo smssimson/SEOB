@@ -1,6 +1,7 @@
 // S:ARCH central MYBOX workspace. No user secrets or report data in this repository.
 const API="https://open-api.mybox.naver.com/v1", LAWS={facility:"1.시특법",construction:"2.건진법"};
-const LIMIT=5*1024*1024;
+const LIMIT=5*1024*1024, FILE_LIMIT=50*1024*1024;
+const fileMime=name=>/\.pdf$/i.test(name)?"application/pdf":/\.jpe?g$/i.test(name)?"image/jpeg":/\.png$/i.test(name)?"image/png":"";
 class Fault extends Error{constructor(status,message){super(message);this.status=status}}
 const fail=(s,m)=>{throw new Fault(s,m)};
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -91,10 +92,13 @@ export function createService(env,fetcher=workerFetch){
   if(!found)fail(503,"저장 응답은 받았지만 목록 확인 전입니다. 다시 조회해 주세요.");
   return found;
  }
- async function download(law,ids,fileId){if(ids.length>20)fail(400,"폴더 경로 확인 필요");const parent=await scope(law,ids),m=await meta(fileId);if(m.type!=="file"||m.resourceId!==fileId||m.parentId!==parent)fail(403,"승인된 현장 파일 아님");
+ async function download(law,ids,fileId,preview=false){if(ids.length>20)fail(400,"폴더 경로 확인 필요");const parent=await scope(law,ids),m=await meta(fileId);if(m.type!=="file"||m.resourceId!==fileId||m.parentId!==parent)fail(403,"승인된 현장 파일 아님");
+  const mime=preview?fileMime(String(m.name||"")):"application/octet-stream";if(preview&&!mime)fail(415,"PDF, JPG, PNG 파일만 지원합니다.");if(preview&&Number(m.size)>FILE_LIMIT)fail(413,"파일 크기는 50MB 이하만 지원합니다.");
   const d=await api("/drive/files/"+encodeURIComponent(fileId)+"/download");const url=new URL(d.downloadUrl);if(url.protocol!=="https:"||url.username||url.password)fail(502,"다운로드 주소 오류");
   const r=await fetcher(url,{redirect:"error"});if(!r.ok)fail(502,"파일 조회 실패");
-  return new Response(r.body,{headers:{"Content-Type":"application/octet-stream","Content-Disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(String(m.name)).replace(/['()]/g,c=>"%"+c.charCodeAt(0).toString(16)),"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+  if(!r.body)fail(502,"파일 내용 없음");if(preview&&Number(r.headers.get("Content-Length"))>FILE_LIMIT)fail(413,"파일 크기는 50MB 이하만 지원합니다.");
+  let body=r.body;if(preview){let size=0;body=body.pipeThrough(new TransformStream({transform(chunk,controller){size+=chunk.byteLength;if(size>FILE_LIMIT)throw Error("FILE_LIMIT");controller.enqueue(chunk)}}));}
+  return new Response(body,{headers:{"Content-Type":mime,"Content-Disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(String(m.name)).replace(/['()]/g,c=>"%"+c.charCodeAt(0).toString(16)),"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
  }
  return {scope,list,makeFolder,saveDraft,download,discoverRoots};
 }
@@ -150,6 +154,14 @@ export async function handle(req,env,fetcher=workerFetch,ctx){
    const parent=await service.scope(law,ids);
    const items=(await service.list(parent)).filter(x=>x.type===(ids.length===2?"file":"folder")).map(x=>({id:x.id,name:String(x.name??""),type:x.type}));
    return json({protocol:1,law,region,site,items,readOnly:true});
+  }
+  // Authenticated read-only binary transport for the native viewer.
+  if(u.pathname==="/api/file"){
+   if(req.method!=="GET")fail(405,"파일 조회만 지원합니다.");
+   if(!Object.hasOwn(LAWS,law)||region||site||u.searchParams.getAll("law").length!==1||u.searchParams.getAll("path").length!==1||u.searchParams.getAll("file").length!==1)fail(400,"업무 경로 확인 필요");
+   let path;try{path=JSON.parse(u.searchParams.get("path"))}catch{fail(400,"잘못된 폴더 경로")}
+   const file=u.searchParams.get("file");if(!Array.isArray(path)||path.length>20||!path.every(ident)||new Set(path).size!==path.length||!ident(file))fail(400,"파일 경로 확인 필요");
+   return await service.download(law,path,file,true);
   }
   // Nested read-only browser fallback for the existing original APK.
   if(u.pathname==="/browse"){
