@@ -214,9 +214,9 @@ const measuredFn=new Function('isCrackDefect','function measuredQty(d){'+measure
 ok(Math.abs(measuredFn({manualSpec:'300X300X2EA'})-0.18)<0.000001,'manual dimensions calculate quantity when unambiguous');
 ok(measuredFn({manualSpec:'2EA',width:300,length:300})===null,'EA-only manual input does not accidentally use stale preset dimensions');
 
-ok(read('survey/sw.js').includes('sarch-defect-status-v157.js?v=299')&&rootSWCacheCheck(),'photo-ordered nine-column XLSX cache updated');
+ok(read('survey/sw.js').includes('sarch-defect-status-v157.js?v=300')&&rootSWCacheCheck(),'photo-ordered nine-column XLSX cache updated');
 ok(read('survey/sw.js').includes("sarch-share-inbox-v1")&&read('survey/sw.js').includes("req.formData()"),'independently installed survey app stages received files safely');
-function rootSWCacheCheck(){return read('seob-sw.js').includes('sarch-defect-status-v157.js?v=299')}
+function rootSWCacheCheck(){return read('seob-sw.js').includes('sarch-defect-status-v157.js?v=300')}
 const rootManifest=JSON.parse(read('manifest.webmanifest'));
 ok(rootManifest.share_target?.action==='/SEOB/share-target','installed app accepts Android file shares');
 ok(rootManifest.share_target?.params?.files?.[0]?.accept?.includes('.json'),'JSON extension registered for share target');
@@ -573,14 +573,14 @@ const survey290=read('survey/index.html');
 ok(survey290.includes('function sm290DeleteLinked(')&&survey290.includes('r.owner===owner')&&survey290.includes('window.SARCHNative.deleteGalleryPhoto(token)')&&survey290.includes('!await flushSave()'),'gallery deletion uses exact same-site token only after saving');
 ok(survey290.includes('delete d.galleryRefs;')&&survey290.includes('galleryRef:sm290Ref(capture?token:null,ownerSite)')&&survey290.includes("galleryRef:null"),'clones do not inherit gallery ownership and front photos track captures');
 
-// v299: only CAD opt-in allows touch navigation while keeping stylus-only editing.
+// v300: only CAD opt-in allows touch navigation while keeping stylus-only editing.
 ok(read('drawing/index.html').includes('stylusOnly:true,touchNavigation:!sm297WetMode')&&read('drawing/index.html').includes("if(sm297WetMode||e.pointerType!=='touch'||interaction)return;")&&read('sarch-ink-v233.js').includes('if(!opt.touchNavigation)return;')&&read('sarch-ink-v233.js').includes('if(activePen!==null||drag||draft||!textpanel.hidden)return;')&&read('sarch-ink-v233.js').includes('zoomAt(next.d/prev.d,next.c)'),'two-finger CAD zoom is isolated from ink and active pen');
 
-// v299: separate photo-only album and shared photo viewer without changing source photos.
+// v300: separate photo-only album and shared photo viewer without changing source photos.
 ok(read('survey/index.html').includes('id="frontNonstructural"')&&read('survey/index.html').includes('state.albumPhotos.nonstructural.push(...added)'),'nonstructural photo collection stored in site album');
 for(const m of ['survey','schmidt','tilt'])ok(read(m+'/index.html').includes('id="sarchPhotoViewer292"')&&read(m+'/index.html').includes('dialog.showModal()'),m+' full size photo viewer');
 
- // v299 DXF structure and exact model coordinates, including escaped Korean annotations.
+ // v300 DXF structure and exact model coordinates, including escaped Korean annotations.
  {
  const dxfSource=read('drawing/index.html'),i=dxfSource.indexOf('function sarchDxfDocument293('),j=dxfSource.indexOf('function sarchExportStamp147()',i);
  const make=new Function(dxfSource.slice(i,j)+';return sarchDxfDocument293')();
@@ -592,7 +592,7 @@ for(const m of ['survey','schmidt','tilt'])ok(read(m+'/index.html').includes('id
  ok(body.includes('10\n12000\n20\n-9000\n30\n0\n11\n22000\n21\n-4000\n')&&body.includes('11\n14450\n')&&body.includes('\\U+CE58\\U+C218 10,000')&&before===JSON.stringify({lines,texts}),'DXF line dimensions and annotations are preserved without changing source');
  }
 
- // v299: copying a survey drawing never copies defects or shares editable sketch data.
+ // v300: copying a survey drawing never copies defects or shares editable sketch data.
  {
  const html=read('survey/index.html'),start=html.indexOf('function sm294CopyPage('),end=html.indexOf("$('sm294CopyPage').onclick",start);
  const copy=new Function(html.slice(start,end)+';return sm294CopyPage')();
@@ -605,7 +605,7 @@ for(const m of ['survey','schmidt','tilt'])ok(read(m+'/index.html').includes('id
  ok(read('sarch-layout-v135.js').includes("[nameLabel,del,get('#sm294CopyPage'),upload,add]"),'copy button placed between delete and add');
  }
 
- // v299: preserve all editable CAD geometry while separating equipment measurement data.
+ // v300: preserve all editable CAD geometry while separating equipment measurement data.
  {
  const draw=read('drawing/index.html'),equip=read('schmidt/index.html');
  const i=draw.indexOf('function sm295CloneSheet('),j=draw.indexOf('async function duplicateSheet()',i);
@@ -620,7 +620,7 @@ for(const m of ['survey','schmidt','tilt'])ok(read(m+'/index.html').includes('id
  ok(draw.includes('SARCH_Drawing_')&&draw.includes("type:'application/octet-stream'"),'DXF export uses ASCII filename and generic binary download');
  }
 
- // v299: rectangle resizing keeps the opposite corner fixed, clamps coordinates and retains metadata.
+ // v300: rectangle resizing keeps the opposite corner fixed, clamps coordinates and retains metadata.
  {
  const html=read('survey/index.html'),a=html.indexOf('function sm296ResizeRect('),b=html.indexOf('function sm296RegionTarget()',a);
  const resize=new Function(html.slice(a,b)+';return sm296ResizeRect')(),r={x:30,y:40,w:120,h:60,custom:'keep'};
@@ -630,7 +630,7 @@ for(const m of ['survey','schmidt','tilt'])ok(read(m+'/index.html').includes('id
  ok(html.includes("drag.kind==='regionHold'")&&html.includes("drag.kind==='regionResize'")&&html.includes('snapshot();e.defect.regions[e.index]=next;'),'region long press and undoable resize are wired to pointer events');
  }
 
- // v299: bounded plan correction leaves structural dimensions, ink and original data untouched.
+ // v300: bounded plan correction leaves structural dimensions, ink and original data untouched.
  {
  const html=read('drawing/index.html'),i=html.indexOf('function sm297CorrectPlan('),j=html.indexOf('function sm297PlanDimensions()',i);
  const correct=new Function('deep',html.slice(i,j)+';return sm297CorrectPlan')(x=>JSON.parse(JSON.stringify(x)));
@@ -645,7 +645,7 @@ for(const m of ['survey','schmidt','tilt'])ok(read(m+'/index.html').includes('id
 
 ok(read('drawing/index.html').includes('id="sm297Wet"')&&read('drawing/index.html').includes("sarch-drawing-wet-lock"),'wet touch lock is available and persists');
 
- // v299: master selection remains stable when records are reordered and legacy groups fall back safely.
+ // v300: master selection remains stable when records are reordered and legacy groups fall back safely.
  {
  const html=read('survey/index.html'),i=html.indexOf('function sm298Representative('),j=html.indexOf('function sm163Groups()',i);
  const master=new Function(html.slice(i,j)+';return sm298Representative')();
@@ -656,7 +656,7 @@ ok(read('drawing/index.html').includes('id="sm297Wet"')&&read('drawing/index.htm
  ok(html.includes('ids.get(d.mergeMasterId)')&&html.includes('delete d.mergeMasterId'),'group copy and release preserve valid representative metadata');
  }
 
- // v299: additive equipment marks preserve original records and shared geometry.
+ // v300: additive equipment marks preserve original records and shared geometry.
  {
  const html=read('schmidt/index.html'),start=html.indexOf('function sm299NewMark('),end=html.indexOf('function sm299AddTypes(',start);
  const create=new Function(html.slice(start,end)+';return sm299NewMark')();
@@ -670,3 +670,7 @@ ok(read('drawing/index.html').includes('id="sm297Wet"')&&read('drawing/index.htm
  ok(html.includes('id="sm299GalleryInput" accept="image/*" multiple hidden')&&html.includes('site===target.site')&&html.includes('page()?.id===target.page'),'gallery upload supports multiple files and checks original site and page');
  ok(html.includes('수직근 간격')&&html.includes('수평근 간격')&&html.includes('상부 주근 직경')&&html.includes('스터럽 간격')&&html.includes('미장두께')&&html.includes('슬래브 미포함'),'member-specific rebar, carbonation and beam measurement basis fields');
  }
+
+const entry300=read('sarch-text-entry-v285.js');
+ok(entry300.includes('function editField(el)')&&entry300.includes("el.type==='number'")&&entry300.includes("ask(fieldTitle(el),initial,'text'")&&entry300.includes('probe.checkValidity()'),'pen numeric editor retains numeric range, step and text IME');
+ok(entry300.includes("el.dispatchEvent(new Event('input',{bubbles:true}))")&&entry300.includes("el.dispatchEvent(new Event('change',{bubbles:true}))")&&entry300.includes('!el.isConnected'),'pen entry dispatches original save events only to still active input');
